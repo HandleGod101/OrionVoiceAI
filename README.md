@@ -99,3 +99,13 @@ The main page uses GPT-Live with a concise consumer prompt. Start the app normal
 The server exchanges SDP with OpenAI; the API key stays on the server. Live transcript fragments are grouped by speaker and session timestamps for display and evaluation. End call requests graceful Live shutdown and waits up to 15 seconds for final transcripts; unconfirmed shutdown is flagged as incomplete. Clear hides the visible transcript but retains the current call's evaluation evidence until a new call or refresh.
 
 The obsolete `/live-test` page route has been removed. No evaluation model or rubric was changed by the voice migration.
+
+## Collection evaluation
+
+Rachel's post-call evaluation separates compliance, collection effectiveness, and coaching. It checks account accuracy against the server's scenario account, reasonable urgency, payment attempts, amount/date, objection handling, negotiation, closing, and finalization. Outcome is separate from effort: a genuine refusal can follow a strong collection attempt. Feedback includes evidenced mistakes, suggested alternative wording, missed opportunities, and training exercises.
+
+Configure Rachel's server-side `evaluation_policy.approved_payment_process` in `scenarios.json`; it defaults to `null` pending management input. When the collector requests a callback, they must ask permission to call Monday–Friday, 9 AM–6 PM. A different or incomplete window, or a callback announcement without permission, fails on a clear transcript. No collector callback request means not applicable; uncertain transcription requires review. This is an internal training requirement, not a statement of universal law, and has no client-specific exceptions. Add `account.original_creditor` when known; do not guess it from `rights_holder`. Unknown facts/processes cannot support definitive failures. A transcript cannot verify technical payment security or actual processing.
+
+The full fictional training conversation, including spoken mock card details, is visible in the transcript and copied text and sent unchanged to the evaluator. No payment masking is applied. Use fictional payment details only; real card data would also be displayed and sent. No new transcript persistence is added.
+
+Offline checks: `python3 -m unittest discover -s tests -p 'test_*.py'` and `node --test tests/live_migration.test.cjs`. These verify request contracts, evidence validation, policy handling, complete payment transcripts, and rendering; they do not establish model grading accuracy. Validate the rubric with representative good, bad, and mixed calls before relying on scores.

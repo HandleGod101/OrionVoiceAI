@@ -111,7 +111,7 @@ async def evaluate_call(body: EvaluationRequest):
  if len({t["id"] for t in turns}) != len(turns): raise HTTPException(400, "Duplicate transcript turn IDs")
  turns.sort(key=lambda t: (t["timestamp_ms"], int(t["id"].split("-")[-1]) if t["id"].split("-")[-1].isdigit() else 0))
  try:
-  return await evaluate(turns, {k:v for k,v in body.metadata.items() if k in ("call_type", "communication", "difficulty", "duration_ms")}, body.transcript_quality)
+  return await evaluate(turns, {k:v for k,v in body.metadata.items() if k in ("call_type", "communication", "difficulty", "duration_ms")}, body.transcript_quality, scenario_by_id(body.scenario_id))
  except (httpx.HTTPError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
   log.error("Evaluator unavailable: %s", type(exc).__name__)
   raise HTTPException(502, "Evaluation service unavailable. Please retry while this call's transcript is still on screen.")

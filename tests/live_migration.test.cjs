@@ -90,3 +90,22 @@ test('End call waits for session.closed and includes final transcript in evaluat
  assert.equal(a.run('finalizedCall.scenario_id'),'failed_payment_arrangement');
  assert.equal(a.run('evaluationBusy'),false);assert.equal(a.track.stopped,true);
 });
+test('fictional payment details and consent remain visible after Clear',t=>{
+ const a=fixture(t);
+ a.ctx.events({type:'session.input_transcript.delta',event_id:'card-request',delta:'What is your debit card number?',start_ms:100,end_ms:200});
+ a.$('clearTranscript').onclick();
+ a.ctx.events({type:'session.output_transcript.delta',event_id:'card-part',delta:'4117 8272 9473 6624. Expiration 12/30, code 872. Yes, I agree to pay $200 Friday.',start_ms:300,end_ms:400});
+ assert.match(a.run('JSON.stringify(evaluationTurns)'),/4117 8272 9473 6624/);
+ assert.match(a.run('JSON.stringify(evaluationTurns)'),/agree to pay \$200 Friday/);
+ assert.match(JSON.stringify(a.$('transcript').children),/4117 8272 9473 6624/);
+ assert.match(JSON.stringify(a.$('transcript').children),/code 872/);
+ assert.equal(a.$('transcript').children.length,1);
+});
+test('evaluation display includes outcome, alternative wording and targeted training',t=>{
+ const a=fixture(t);
+ a.ctx.renderResults({outcome:{status:'meaningful_follow_up',reason:'Callback Friday',evidence:[]},
+  mistakes:[{issue:'No payment date',alternative:'What date works?',evidence:[{turn_id:'turn-1',quote:'Later'}]}],
+  missed_opportunities:[],training_recommendations:[{area:'Closing',practice:'Practice an amount and date recap',evidence:[]}]});
+ const rendered=JSON.stringify(a.$('resultsContent').children);
+ for(const text of ['meaningful follow up','What date works?','Practice an amount and date recap']) assert.ok(rendered.includes(text));
+});

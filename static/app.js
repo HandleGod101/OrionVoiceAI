@@ -832,8 +832,20 @@ function renderResults(data) {
     };
     heading("Compliance — evidence-based checks");
     for (const [key,item] of Object.entries(data.compliance || {})) line(key.replaceAll("_"," "),item.status,item.reason,item.evidence);
-    heading("Call performance");
+    heading("Collection effectiveness");
     for (const [key,item] of Object.entries(data.performance || {})) line(key.replaceAll("_"," "),item.status,item.reason,item.evidence,item.score);
+    if (data.outcome) {
+        heading("Call outcome");
+        line("Observed outcome", data.outcome.status, data.outcome.reason, data.outcome.evidence);
+    }
+    heading("Coaching feedback");
+    for (const [label, items] of [["Mistakes and alternative wording", data.mistakes], ["Missed payment opportunities", data.missed_opportunities], ["Targeted training", data.training_recommendations]]) {
+        heading(label);
+        if (!items?.length) { const p=document.createElement("p");p.textContent="No evidence-backed items identified.";root.append(p); }
+        for (const item of items || []) {
+            line(item.issue || item.area, "needs_review", item.alternative ? "Try saying: “" + item.alternative + "”" : item.practice, item.evidence);
+        }
+    }
     if (data.overall_summary) {
         const summary=document.createElement("section");summary.className="evaluationSummary";
         const summaryHeading=document.createElement("h3");summaryHeading.textContent="Coaching summary";
