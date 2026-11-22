@@ -3,7 +3,7 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
@@ -71,6 +71,10 @@ async def home():
   version = hashlib.sha256((BASE_DIR/"static"/asset).read_bytes()).hexdigest()[:16]
   html = html.replace(f'/static/{asset}?v=4', f'/static/{asset}?v={version}')
  return HTMLResponse(html)
+
+@app.get("/favicon.ico")
+async def favicon():
+ return FileResponse(BASE_DIR/"static"/"favicon.svg", media_type="image/svg+xml")
 
 @app.get("/api/health")
 async def health(): return {"ok":True,"api_key_configured":bool(OPENAI_API_KEY),"model":LIVE_MODEL,"server_time":int(time.time())}
