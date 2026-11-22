@@ -35,7 +35,7 @@ class EvaluatorTests(unittest.TestCase):
     def test_contact_permission_does_not_require_client_configuration(self):
         data={'compliance':{'contact_permission':{'status':'fail'}, 'payment_security':{'status':'pass'}}}
         result=module.normalize_result(data,self.turns,{'evaluation_policy':{}})
-        self.assertEqual(result['compliance']['contact_permission']['status'],'fail')
+        self.assertEqual(result['compliance']['contact_permission']['status'],'needs_review')
         self.assertEqual(result['compliance']['payment_security']['status'],'needs_review')
     def test_payload_preserves_spoken_payment_details_and_server_facts(self):
         owner=self
@@ -56,6 +56,7 @@ class EvaluatorTests(unittest.TestCase):
             asyncio.run(module.evaluate(self.turns,{}, {},scenario))
         payload=json.loads(self.payload['messages'][1]['content'])
         self.assertEqual(payload['scenario']['account'],scenario['account'])
+        self.assertEqual(payload['scenario']['verification_reference']['date_of_birth'],scenario['consumer']['date_of_birth'])
         self.assertNotIn('mock_payment_card',payload['scenario'])
         self.assertNotIn('hidden_facts',payload['scenario'])
         self.assertEqual(payload['turns'],self.turns)

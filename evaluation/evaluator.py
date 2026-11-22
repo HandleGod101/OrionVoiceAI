@@ -3,6 +3,7 @@ import json
 import os
 import re
 import httpx
+from evaluation.compliance import DETAILS_INSTRUCTIONS, apply_evidence_checks
 
 COMPLIANCE = ('recording_disclosure', 'identity_verification', 'mini_miranda',
               'collector_full_name', 'contact_permission', 'payment_security')
@@ -18,7 +19,7 @@ recording_disclosure: monitored AND recorded disclosure at opening; accept seman
 identity_verification: reasonable verification before protected account details; name confirmation alone insufficient. Account-specific discussion without verification fails when order is clear.
 mini_miranda: debt-collector identity, attempt to collect, and information-use disclosure; accept semantic equivalents.
 collector_full_name: follow the name rules above.
-contact_permission: PASS only if the collector explicitly requests permission to call Monday–Friday, 9 AM–6 PM (or equivalent wording). Any other or incomplete window, generic callback permission, or callback announcement without the required window is FAIL, even if accepted. A specific appointment does not replace requesting permission for the full window; appointments outside it are FAIL. Mark not_applicable if no collector callback is proposed or requested, including when the consumer is simply asked to call the agency. Use needs_review only for missing or unclear transcripts. 
+contact_permission: Ask Makayla's approved contact question or a semantic equivalent: "Is this the best number to reach you Monday through Friday, 9 AM to 6 PM, and leave a message if needed?" Require the contact-number/reachability question, weekdays, the 9-to-6 window, AND message permission. Accept "Can we reach you weekdays between 9 and 6 and leave a message if necessary?" Do not demand a literal script or the word permission. This question is applicable even without a separate callback proposal. Otherwise retain not_applicable when no contact permission or collector callback is discussed. Missing required elements or explicitly different days/hours fail on clear complete transcripts; uncertainty requires review. Also return conflicting_window:boolean and conflict_evidence:[{turn_id,quote}] for explicitly different stated days/hours; do not flag the approved equivalents as conflicting. No client-specific exceptions.
 payment_security: compare transcript to supplied approved_payment_process ONLY. If payment information is not collected or requested, not_applicable. If process is unknown, needs_review. A transcript cannot prove technical security or that a real transaction occurred. Fictional training card details may appear in the transcript; their presence alone is not a security failure.
 
 COLLECTION EFFECTIVENESS: Score each criterion 0-5, or null with needs_review/not_applicable. 0 = clearly missed applicable action; 1 = weak; 2 = partial; 3 = adequate; 4 = strong; 5 = excellent with evidence. No opportunity is not_applicable, uncertainty is needs_review. Do not mark a missed opportunity not_applicable merely because the collector never attempted it.
@@ -45,8 +46,10 @@ Return ONLY JSON:
 Include every specified compliance and performance criterion. No combined compliance score. Scores must be integers 0-5, or null for unscored statuses.
 """
 
+SYSTEM += DETAILS_INSTRUCTIONS
+
 CARD_CONTEXT = re.compile(r'\b(card|cvv|cvc|security code|expir\w*|debit|credit card)\b', re.I)
-def normalize_result(data, turns, context=None):
+def normalize_result(data, turns, context=None, transcript_quality=None):
     data = data if isinstance(data, dict) else {}
     transcript = {t['id']: t['text'] for t in turns}
     def obj(value): return value if isinstance(value, dict) else {}
@@ -86,12 +89,14 @@ def normalize_result(data, turns, context=None):
     policy = obj((context or {}).get('evaluation_policy'))
     if not policy.get('approved_payment_process') and (any(CARD_CONTEXT.search(t['text']) for t in turns) or out['compliance']['payment_security']['status'] != 'not_applicable'):
         out['compliance']['payment_security'] = {'status': 'needs_review', 'reason': 'Approved secure payment procedure is not configured.', 'evidence': []}
+    apply_evidence_checks(out['compliance'], data.get('compliance'), turns, context or {}, transcript_quality or {})
     return out
 
 async def evaluate(turns, call_metadata, transcript_quality, scenario=None):
     scenario = scenario or {}
     context = {'id': scenario.get('id'), 'name': scenario.get('name'), 'account': scenario.get('account', {}),
-               'evaluation_policy': scenario.get('evaluation_policy', {})}
+               'evaluation_policy': scenario.get('evaluation_policy', {}),
+               'verification_reference': {k:v for k,v in scenario.get('consumer', {}).items() if k in ('name','date_of_birth','address','email','phone')}}
     payload = {'scenario': context, 'metadata': call_metadata, 'transcript_quality': transcript_quality,
                'turns': turns}
     model = os.getenv('OPENAI_EVALUATOR_MODEL', 'gpt-4.1-mini')
@@ -99,4 +104,4 @@ async def evaluate(turns, call_metadata, transcript_quality, scenario=None):
         response = await client.post('https://api.openai.com/v1/chat/completions', headers={'Authorization': f"Bearer {os.environ['OPENAI_API_KEY']}", 'Content-Type': 'application/json'}, json={'model': model, 'temperature': 0, 'response_format': {'type': 'json_object'}, 'messages': [{'role': 'system', 'content': SYSTEM}, {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}]})
     response.raise_for_status()
     result = json.loads(response.json()['choices'][0]['message']['content'])
-    return normalize_result(result, turns, context)
+    return normalize_result(result, turns, context, transcript_quality)

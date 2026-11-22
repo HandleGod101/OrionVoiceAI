@@ -109,3 +109,11 @@ test('evaluation display includes outcome, alternative wording and targeted trai
  const rendered=JSON.stringify(a.$('resultsContent').children);
  for(const text of ['meaningful follow up','What date works?','Practice an amount and date recap']) assert.ok(rendered.includes(text));
 });
+
+test('compliance display shows each required disclosure component',t=>{
+ const a=fixture(t);
+ a.ctx.renderResults({compliance:{mini_miranda:{status:'fail',reason:'Missing information use.',evidence:[],components:{information_use:{status:'fail',reason:'Information-use clause missing.',evidence:[]}}}}});
+ const rendered=JSON.stringify(a.$('resultsContent').children);
+ assert.ok(rendered.includes('mini miranda / information use'));
+ assert.ok(rendered.includes('Information-use clause missing.'));
+});

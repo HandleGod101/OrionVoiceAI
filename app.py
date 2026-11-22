@@ -124,7 +124,7 @@ class LiveSessionRequest(SessionRequest):
 def build_live_instructions(scenario, variation, call_type):
     """Build private model instructions without truncating scenario guidance."""
     communication = {
-        "quiet": "Give brief answers; expand when a useful question calls for detail.",
+        "quiet": "Give brief answers; initially default to short sentences. Expand and elaborate when a useful question calls for detail.",
         "talkative": "Give somewhat longer answers and occasional natural tangents, without repetitive summaries.",
         "impatient": "Prefer an efficient conversation; show less patience with repetition or unclear explanations.",
         "confused": "Ask reasonable clarification questions when explanations are unclear, without becoming incompetent."
@@ -170,7 +170,7 @@ Express decisions naturally, never as stages, scores, or outcome labels.
         ("SCENARIO ACTIONS", "behavior_rules"),
         ("VOICE STYLE", "voice_style"),
         ("DECISION-MAKING AND PROGRESSION", "resolution_behavior"),
-        ("FICTIONAL TRAINING CARD — PRIVATE, ONLY WHEN AGREED AND REQUESTED", "mock_payment_card"),
+        ("FICTIONAL TRAINING DEBIT CARD", "mock_payment_card"),
     ):
         value = scenario.get(key)
         if value:

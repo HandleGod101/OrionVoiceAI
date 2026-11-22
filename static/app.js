@@ -831,7 +831,12 @@ function renderResults(data) {
             quote.textContent=`${ev.turn_id}: “${ev.quote}”`;article.append(quote);});root.append(article);
     };
     heading("Compliance — evidence-based checks");
-    for (const [key,item] of Object.entries(data.compliance || {})) line(key.replaceAll("_"," "),item.status,item.reason,item.evidence);
+    for (const [key,item] of Object.entries(data.compliance || {})) {
+        line(key.replaceAll("_"," "),item.status,item.reason,item.evidence);
+        for (const [component,detail] of Object.entries(item.components || {})) {
+            line(`${key.replaceAll("_"," ")} / ${component.replaceAll("_"," ")}`, detail.status, detail.reason, detail.evidence);
+        }
+    }
     heading("Collection effectiveness");
     for (const [key,item] of Object.entries(data.performance || {})) line(key.replaceAll("_"," "),item.status,item.reason,item.evidence,item.score);
     if (data.outcome) {
