@@ -169,6 +169,7 @@ function displayLabel(key) {
 }
 
 function displayValue(key, value) {
+    if (value == null || value === "") return "Not provided";
     if (typeof value === "boolean") {
         return value ? "Yes" : "No";
     }
@@ -802,11 +803,6 @@ async function finishAndPrepareResults() {
             note: "GPT-Live timestamped transcript fragments grouped for evaluation; not independently verified against audio."}
     };
     end(true);
-    if (activeScenarioId !== "failed_payment_arrangement") {
-        $("resultsHint").textContent = "Call ended. Evaluation is currently available only for Rachel Carter.";
-        evaluationBusy = false;
-        return;
-    }
     $("seeResultsBtn").classList.remove("hidden");
     $("resultsHint").textContent = transcriptIncomplete
         ? "Call ended. Some speech may be missing; the evaluator will flag uncertainty."

@@ -103,7 +103,7 @@ class TranscriptTurn(BaseModel):
  timestamp_ms: int = Field(ge=0, le=7200000)
 
 class EvaluationRequest(BaseModel):
- scenario_id: Literal["failed_payment_arrangement"]
+ scenario_id: str = Field(min_length=1, max_length=100)
  turns: list[TranscriptTurn] = Field(min_length=1, max_length=400)
  metadata: dict = Field(default_factory=dict)
  transcript_quality: dict = Field(default_factory=dict)
@@ -111,11 +111,12 @@ class EvaluationRequest(BaseModel):
 @app.post("/api/evaluate")
 async def evaluate_call(body: EvaluationRequest):
  if not OPENAI_API_KEY: raise HTTPException(500, "OPENAI_API_KEY missing")
+ scenario = scenario_by_id(body.scenario_id)
  turns = [t.model_dump() for t in body.turns]
  if len({t["id"] for t in turns}) != len(turns): raise HTTPException(400, "Duplicate transcript turn IDs")
  turns.sort(key=lambda t: (t["timestamp_ms"], int(t["id"].split("-")[-1]) if t["id"].split("-")[-1].isdigit() else 0))
  try:
-  return await evaluate(turns, {k:v for k,v in body.metadata.items() if k in ("call_type", "communication", "difficulty", "duration_ms")}, body.transcript_quality, scenario_by_id(body.scenario_id))
+  return await evaluate(turns, {k:v for k,v in body.metadata.items() if k in ("call_type", "communication", "difficulty", "duration_ms")}, body.transcript_quality, scenario)
  except (httpx.HTTPError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
   log.error("Evaluator unavailable: %s", type(exc).__name__)
   raise HTTPException(502, "Evaluation service unavailable. Please retry while this call's transcript is still on screen.")
@@ -200,7 +201,7 @@ async def create_live_session(body: LiveSessionRequest):
             "instructions": live_instructions,
             "input": [{"role": "developer", "content": [{"type": "input_text", "text":
                 "Begin now in English with only a short natural hello, then pause and listen to the collector. Do not volunteer account details in the greeting."}]}],
-            "audio": {"output": {"voice": "marin"}},
+            "audio": {"output": {"voice": scenario.get("voice", "marin")}},
             "delegation": {"type": "client"},
             "store": False
         },

@@ -1,6 +1,6 @@
 import copy
 import unittest
-from evaluation.compliance import apply_evidence_checks, MINI_ELEMENTS, PERMISSION_ELEMENTS
+from evaluation.compliance import apply_evidence_checks, PERMISSION_ELEMENTS
 
 
 def turn(i, text, speaker='agent'):
@@ -17,26 +17,22 @@ class ComplianceChecks(unittest.TestCase):
     def check(self,raw,turns,context=None,quality=None):
         result=initial();apply_evidence_checks(result,raw,turns,context or {},quality or {})
         return result
-    def test_all_three_disclosure_elements_required(self):
-        turns=[turn(1,'I am a debt collector.'),turn(2,'This is an attempt to collect a debt.'),turn(3,'Any information obtained will be used for that purpose.')]
-        parts=components(MINI_ELEMENTS,turns)
-        self.assertEqual(self.check({'mini_miranda':{'components':parts}},turns)['mini_miranda']['status'],'pass')
-        for key in MINI_ELEMENTS:
-            missing=copy.deepcopy(parts);missing[key]={'status':'absent','reason':'Missing','evidence':[]}
-            result=self.check({'mini_miranda':{'status':'pass','components':missing}},turns)
+    def test_mini_miranda_is_single_presence_check(self):
+        t=turn(1,'This is an attempt to collect a debt.')
+        result=self.check({'mini_miranda':{'status':'pass','evidence':[ref(t)]}},[t])['mini_miranda']
+        self.assertEqual(result['status'],'pass')
+        self.assertNotIn('components',result)
+    def test_missing_mini_miranda_fails(self):
+        t=turn(1,'Hello from Orion.')
+        result=self.check({'mini_miranda':{'status':'fail','evidence':[]}},[t])
+        self.assertEqual(result['mini_miranda']['status'],'fail')
+    def test_mini_miranda_pass_requires_real_collector_evidence(self):
+        for speaker in ('agent','consumer'):
+            t=turn(1,'Hello.',speaker)
+            result=self.check({'mini_miranda':{'status':'pass','evidence':[{'turn_id':'turn-1','quote':'This is an attempt to collect a debt.'}]}},[t])
             self.assertEqual(result['mini_miranda']['status'],'fail')
-            result=self.check({'mini_miranda':{'components':missing}},turns,quality={'incomplete':True})
-            self.assertEqual(result['mini_miranda']['status'],'needs_review')
-    def test_company_name_and_account_are_not_disclosure(self):
-        t=turn(1,'I am calling from Orion Capital Solutions about your account.')
-        result=self.check({'mini_miranda':{'components':components(MINI_ELEMENTS,[t]*3)}},[t])
-        self.assertNotEqual(result['mini_miranda']['status'],'pass')
-    def test_forged_and_wrong_speaker_evidence_cannot_pass(self):
-        t=turn(1,'I am a debt collector. This is an attempt to collect a debt. Any information obtained will be used for that purpose.','consumer')
-        parts=components(MINI_ELEMENTS,[t]*3)
-        self.assertEqual(self.check({'mini_miranda':{'components':parts}},[t])['mini_miranda']['status'],'needs_review')
-        t['speaker']='agent';t['text']='Hello.'
-        self.assertEqual(self.check({'mini_miranda':{'components':parts}},[t])['mini_miranda']['status'],'needs_review')
+        t=turn(1,'This is an attempt to collect a debt.','consumer')
+        self.assertEqual(self.check({'mini_miranda':{'status':'pass','evidence':[ref(t)]}},[t])['mini_miranda']['status'],'fail')
     def test_permission_approved_and_equivalent_wording(self):
         for phrase in (
             'Is this the best number to reach you Monday through Friday, 9 AM to 6 PM, and leave a message if needed?',
@@ -107,9 +103,6 @@ class ComplianceChecks(unittest.TestCase):
         turns,raw,context=self.verification()
         raw['identity_verification']['verification']['protected_disclosure']={'status':'absent','evidence':[]}
         self.assertEqual(self.check(raw,turns[:3],context)['identity_verification']['status'],'not_applicable')
-    def test_negated_disclosure_cannot_pass(self):
-        t=turn(1,'I am not a debt collector. This is not an attempt to collect a debt. Information will not be used for that purpose.')
-        self.assertNotEqual(self.check({'mini_miranda':{'components':components(MINI_ELEMENTS,[t]*3)}},[t])['mini_miranda']['status'],'pass')
     def test_incomplete_transcript_requires_review(self):
         turns,raw,context=self.verification()
         self.assertEqual(self.check(raw,turns,context,{'incomplete':True})['identity_verification']['status'],'needs_review')

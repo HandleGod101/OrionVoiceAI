@@ -117,3 +117,17 @@ test('compliance display shows each required disclosure component',t=>{
  assert.ok(rendered.includes('mini miranda / information use'));
  assert.ok(rendered.includes('Information-use clause missing.'));
 });
+
+test('Taylor and Jordan can request evaluation after ending a call',async t=>{
+ for (const scenarioId of ['account_explanation','needs_more_time']) {
+  const a=fixture(t);await a.ctx.start();await a.ctx.connectCall(a.run('activeCallId'));
+  a.run(`activeScenarioId = ${JSON.stringify(scenarioId)}`);
+  const removed=[];
+  a.$('seeResultsBtn').classList.remove=value=>removed.push(value);
+  await a.ctx.finishAndPrepareResults();
+  assert.equal(a.run('finalizedCall.scenario_id'),scenarioId);
+  assert.ok(removed.includes('hidden'));
+  assert.equal(a.run('evaluationBusy'),false);
+  assert.doesNotMatch(a.$('resultsHint').textContent,/only for Rachel/);
+ }
+});

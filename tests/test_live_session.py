@@ -83,6 +83,14 @@ class LiveSessionTests(unittest.TestCase):
                     if 'mock_payment_card' not in scenario:
                         self.assertNotIn('FICTIONAL TRAINING CARD', prompt)
 
+    def test_scenario_voice_override_and_default(self):
+        scenarios = json.loads((ROOT/'scenarios.json').read_text())
+        for scenario in scenarios:
+            self.ns['scenario_by_id'] = lambda sid, scenario=scenario: scenario
+            self.call()
+            expected = 'cedar' if scenario['id'] == 'needs_more_time' else 'marin'
+            self.assertEqual(self.payload['session']['audio']['output']['voice'], expected)
+
     def test_invalid_direction_does_not_contact_provider(self):
         self.body.call_type='invalid'
         with self.assertRaises(HTTPException) as error: self.call()

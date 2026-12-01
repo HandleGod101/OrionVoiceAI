@@ -1,17 +1,11 @@
 """Evidence and ordering checks for internal training policy, not legal advice."""
 import re
 
-MINI_ELEMENTS = ('debt_collector_identity', 'collection_purpose', 'information_use')
 PERMISSION_ELEMENTS = ('contact_question', 'weekdays', 'hours', 'leave_message')
 DETAILS_INSTRUCTIONS = '''
-For mini_miranda and contact_permission, also return a components object inside each compliance item.
+Mini-Miranda is a single presence check: pass if the collector states the debt-collection disclosure or a clear equivalent; fail if they do not. For example, "This is an attempt to collect a debt" is sufficient. Do not require all three disclosure clauses, exact wording, or component scores. Merely saying the label "Mini-Miranda", naming the company, or discussing an account is not the disclosure. Cite the actual collector words for a pass; consumer speech or invented quotes do not count. Return only pass or fail for this check.
+For contact_permission, return a components object inside the compliance item.
 Each component is {status:"present"|"absent"|"uncertain", reason:string, evidence:[{turn_id,quote}]}.
-mini_miranda components:
-- debt_collector_identity: explicit debt collector/collection agency identity, not just company name or account discussion.
-- collection_purpose: explicitly attempting to collect a debt, not merely calling about an account.
-- information_use: explicitly states information obtained will be used for debt collection/that stated purpose.
-Assess each independently across collector turns. A consumer saying it does not count. An instruction to say it, a denial, or a hypothetical example does not count as the collector's own disclosure.
-No mini_miranda pass unless ALL THREE elements have affirmative collector evidence. A missing element on a clear complete transcript fails; uncertainty requires review. Do not infer missing clauses from the other clauses.
 contact_permission components:
 - contact_question: asks if this is a suitable/best number or asks permission to reach/call the consumer.
 - weekdays: Monday through Friday, or weekdays.
@@ -57,9 +51,6 @@ def _recognized(key, text):
     # Do not certify negated or hypothetical disclosure excerpts by keyword alone.
     if re.search(r"\b(?:not|never|didn't|did not|don't|do not|would|should|example)\b", text): return False
     patterns={
-      'debt_collector_identity':r'\b(?:debt collectors?|debt collection agency|collection agency)\b',
-      'collection_purpose':r'\b(?:attempt(?:ing)? to collect (?:a |the |this |your )?debt|(?:calling|call|contacting you) to collect (?:a |the |this |your )?debt|collecting (?:a |the |this |your )debt)\b',
-      'information_use':r'\binformation\b.*\b(?:will|may|can)\b.*\bused\b.*\b(?:that purpose|this purpose|collect(?:ing|ion)?|debt)\b',
       'contact_question':r'\b(?:(?:is|would) this (?:be )?(?:the |a )?(?:best|good|right|correct) (?:phone )?number|(?:can|may|could) (?:i|we) (?:reach|call|contact)|(?:is it|would it be) (?:okay|ok|alright).*\b(?:call|reach|contact))\b',
       'weekdays':r'\b(?:weekdays|monday\s*(?:through|thru|to|-)\s*friday)\b',
       'hours':r'\b9\s*(?:am|in the morning)?\s*(?:to|through|until|and|-)\s*6\s*(?:pm|in the evening)?\b',
@@ -92,7 +83,13 @@ def apply_evidence_checks(out, raw, turns, context, quality):
     """Never trust a model's overall pass without its required evidence."""
     raw=_obj(raw); quality=_obj(quality)
     incomplete=quality.get('incomplete') is True or quality.get('finalization_confirmed') is False
-    for criterion, keys in (('mini_miranda',MINI_ELEMENTS),('contact_permission',PERMISSION_ELEMENTS)):
+    mini=_obj(raw.get('mini_miranda'))
+    refs=checked_evidence(mini.get('evidence'),turns,'agent')
+    mentioned=mini.get('status')=='pass' and bool(refs)
+    out['mini_miranda']={'status':'pass' if mentioned else 'fail',
+                        'reason':'Collector stated the Mini-Miranda disclosure.' if mentioned else 'No evidenced Mini-Miranda disclosure identified in the transcript.',
+                        'evidence':refs if mentioned else []}
+    for criterion, keys in (('contact_permission',PERMISSION_ELEMENTS),):
         item=_obj(raw.get(criterion)); result=out[criterion]
         # Permission retains the existing callback/contact applicability boundary.
         if criterion=='contact_permission' and result['status']=='not_applicable':
