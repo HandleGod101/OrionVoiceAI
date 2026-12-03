@@ -12,7 +12,7 @@ from evaluation.evaluator import evaluate
 load_dotenv()
 BASE_DIR=Path(__file__).resolve().parent
 OPENAI_API_KEY=os.getenv("OPENAI_API_KEY","").strip()
-LIVE_MODEL=os.getenv("OPENAI_LIVE_MODEL","gpt-live-1").strip()
+LIVE_MODEL = os.getenv("OPENAI_LIVE_MODEL", "gpt-live-1.1").strip()
 logging.basicConfig(level=logging.INFO,format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
 log=logging.getLogger("orion-voice")
 app=FastAPI(title="Orion Voice Training Prototype",version="0.2.0")
