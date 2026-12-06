@@ -8,6 +8,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
 from evaluation.evaluator import evaluate
+from evaluation.email_report import send_evaluation_email
+from scenario_loader import load_scenarios
 
 load_dotenv()
 BASE_DIR=Path(__file__).resolve().parent
@@ -39,7 +41,7 @@ class SessionRequest(BaseModel):
  call_type:str="outbound"
 
 def scenarios():
- return json.loads((BASE_DIR/"scenarios.json").read_text(encoding="utf-8"))
+ return load_scenarios(BASE_DIR / "scenarios")
 
 def scenario_by_id(sid):
  for s in scenarios():
@@ -103,6 +105,7 @@ class TranscriptTurn(BaseModel):
  timestamp_ms: int = Field(ge=0, le=7200000)
 
 class EvaluationRequest(BaseModel):
+ collector_name: str = Field(default="", max_length=100)
  scenario_id: str = Field(min_length=1, max_length=100)
  turns: list[TranscriptTurn] = Field(min_length=1, max_length=400)
  metadata: dict = Field(default_factory=dict)
@@ -116,10 +119,13 @@ async def evaluate_call(body: EvaluationRequest):
  if len({t["id"] for t in turns}) != len(turns): raise HTTPException(400, "Duplicate transcript turn IDs")
  turns.sort(key=lambda t: (t["timestamp_ms"], int(t["id"].split("-")[-1]) if t["id"].split("-")[-1].isdigit() else 0))
  try:
-  return await evaluate(turns, {k:v for k,v in body.metadata.items() if k in ("call_type", "communication", "difficulty", "duration_ms")}, body.transcript_quality, scenario)
+  result = await evaluate(turns, {k:v for k,v in body.metadata.items() if k in ("call_type", "communication", "difficulty", "duration_ms")}, body.transcript_quality, scenario, collector_name=body.collector_name.strip())
  except (httpx.HTTPError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
   log.error("Evaluator unavailable: %s", type(exc).__name__)
   raise HTTPException(502, "Evaluation service unavailable. Please retry while this call's transcript is still on screen.")
+
+ result["email_delivery"] = await send_evaluation_email(body.collector_name.strip(), turns, scenario, result)
+ return result
 
 
 # Live voice sessions used by the main interface.
@@ -129,7 +135,7 @@ class LiveSessionRequest(SessionRequest):
 def build_live_instructions(scenario, variation, call_type):
     """Build private model instructions without truncating scenario guidance."""
     communication = {
-        "quiet": "Give brief answers; initially default to short sentences. Expand and elaborate when a useful question calls for detail.",
+        "quiet": "Give brief answers; initially default to short sentences. Expand and elaborate as the conversation progresses.",
         "talkative": "Give somewhat longer answers and occasional natural tangents, without repetitive summaries.",
         "impatient": "Prefer an efficient conversation; show less patience with repetition or unclear explanations.",
         "confused": "Ask reasonable clarification questions when explanations are unclear, without becoming incompetent."
@@ -150,7 +156,7 @@ Call direction: {call_type}. If outbound, the collector called you; answer with 
 Do not disclose protected account information before reasonable identity verification. 
 Don't volunteer personal information. 
 Never provide payment card details unless specific terms were clearly agreed and the collector asks; any supplied card is fictional training data. 
-Never claim a real payment was processed.
+Never claim a real payment was processed. Use the supplied product name and account facts consistently throughout the call. Product name, original creditor, and current rights holder are distinct. Do not infer interest rates, fees, contract terms, or real-world creditor affiliations from a product name.
 
 COMMUNICATION
 Communication style: {variation['communication']}. Difficulty: {variation['difficulty']}.

@@ -30,9 +30,17 @@ class ComplianceChecks(unittest.TestCase):
         for speaker in ('agent','consumer'):
             t=turn(1,'Hello.',speaker)
             result=self.check({'mini_miranda':{'status':'pass','evidence':[{'turn_id':'turn-1','quote':'This is an attempt to collect a debt.'}]}},[t])
-            self.assertEqual(result['mini_miranda']['status'],'fail')
+            self.assertEqual(result['mini_miranda']['status'],'needs_review')
         t=turn(1,'This is an attempt to collect a debt.','consumer')
-        self.assertEqual(self.check({'mini_miranda':{'status':'pass','evidence':[ref(t)]}},[t])['mini_miranda']['status'],'fail')
+        self.assertEqual(self.check({'mini_miranda':{'status':'pass','evidence':[ref(t)]}},[t])['mini_miranda']['status'],'needs_review')
+    def test_full_name_overrides_incorrect_model_failure(self):
+        for phrase in ("This is Aditya Devedi from Orion Capital Solutions", "Hi, my name is Aditya Devedi", "I'm Daniel Morgan", "Daniel Morgan speaking", "This is María O’Neill from Orion"):
+            result=self.check({'collector_full_name':{'status':'fail'}},[turn(1,phrase)])
+            self.assertEqual(result['collector_full_name']['status'],'pass',phrase)
+    def test_company_consumer_and_first_name_are_not_full_name(self):
+        for phrase,speaker in (("This is Orion Capital Solutions",'agent'),("This is a debt collector",'agent'),("This is Aditya from Orion",'agent'),("My name is Rachel Carter",'consumer')):
+            result=self.check({'collector_full_name':{'status':'fail'}},[turn(1,phrase,speaker)])
+            self.assertEqual(result['collector_full_name']['status'],'fail',phrase)
     def test_permission_approved_and_equivalent_wording(self):
         for phrase in (
             'Is this the best number to reach you Monday through Friday, 9 AM to 6 PM, and leave a message if needed?',
@@ -57,54 +65,32 @@ class ComplianceChecks(unittest.TestCase):
           'protected_disclosure':{'status':'present','evidence':[ref(turns[3])]}}
         context={'verification_reference':{'date_of_birth':'1995-03-04'},'evaluation_policy':{'identity_verification':{'require_name':True,'required_fields':['date_of_birth']}}}
         return turns,{'identity_verification':{'verification':details}},context
-    def test_completed_verification_before_disclosure_passes(self):
+    def test_name_and_answer_pass_without_disclosure_or_policy(self):
         turns,raw,context=self.verification()
-        self.assertEqual(self.check(raw,turns,context)['identity_verification']['status'],'pass')
-    def test_name_only_or_unanswered_question_fails(self):
-        for unanswered in (False,True):
+        raw['identity_verification']['verification'].pop('protected_disclosure')
+        self.assertEqual(self.check(raw,turns)['identity_verification']['status'],'pass')
+    def test_identity_requires_name_and_consumer_answer(self):
+        for missing in ('name','answer'):
             turns,raw,context=self.verification()
-            ids=raw['identity_verification']['verification']['identifiers']
-            if unanswered:ids[0]['response_evidence']=[]
-            else:ids.clear()
-            self.assertEqual(self.check(raw,turns,context)['identity_verification']['status'],'fail')
-    def test_verification_after_disclosure_fails(self):
-        turns,raw,context=self.verification();turns[-1]['timestamp_ms']=1500
-        self.assertEqual(self.check(raw,turns,context)['identity_verification']['status'],'fail')
-    def test_unknown_policy_and_ambiguous_timing_require_review(self):
-        turns,raw,context=self.verification();context['evaluation_policy']={}
-        self.assertEqual(self.check(raw,turns,context)['identity_verification']['status'],'needs_review')
-        turns,raw,context=self.verification();turns[-1]['timestamp_ms']=turns[2]['timestamp_ms']
-        self.assertEqual(self.check(raw,turns,context)['identity_verification']['status'],'needs_review')
-    def test_wrong_dob_cannot_pass_even_if_model_claims_match(self):
-        turns,raw,context=self.verification();context['verification_reference']['date_of_birth']='1990-01-01'
-        self.assertEqual(self.check(raw,turns,context)['identity_verification']['status'],'needs_review')
-    def test_orion_policy_accepts_either_dob_or_address(self):
-        for field,answer in (('date_of_birth','March 4th, 1995.'),('address','132 Market Street, Twin City, Minnesota.')):
-            turns,raw,context=self.verification()
-            context['evaluation_policy']['identity_verification']={'require_name':True,'any_of_fields':['date_of_birth','address']}
-            context['verification_reference']['address']='132 Market Street, Twin City, Minnesota'
-            turns[1]['text']='Please confirm your '+field.replace('_',' ')+'.'
-            turns[2]['text']=answer
-            identifier=raw['identity_verification']['verification']['identifiers'][0]
-            identifier.update(field=field,request_evidence=[ref(turns[1])],response_evidence=[ref(turns[2])])
-            self.assertEqual(self.check(raw,turns,context)['identity_verification']['status'],'pass')
-            raw['identity_verification']['verification']['name_confirmed']={'status':'absent','evidence':[]}
-            self.assertEqual(self.check(raw,turns,context)['identity_verification']['status'],'fail')
-    def test_orion_policy_requires_one_additional_identifier_before_disclosure(self):
+            details=raw['identity_verification']['verification']
+            if missing=='name':details['name_confirmed']['status']='absent'
+            else:details['identifiers'][0]['response_evidence']=[]
+            self.assertEqual(self.check(raw,turns)['identity_verification']['status'],'fail')
+    def test_address_alternative_and_late_answer_pass(self):
         turns,raw,context=self.verification()
-        context['evaluation_policy']['identity_verification']={'require_name':True,'any_of_fields':['date_of_birth','address']}
-        raw['identity_verification']['verification']['identifiers']=[]
-        self.assertEqual(self.check(raw,turns,context)['identity_verification']['status'],'fail')
-        turns,raw,context=self.verification()
-        context['evaluation_policy']['identity_verification']={'require_name':True,'any_of_fields':['date_of_birth','address']}
-        turns[-1]['timestamp_ms']=1500
-        self.assertEqual(self.check(raw,turns,context)['identity_verification']['status'],'fail')
-    def test_no_protected_disclosure_is_not_applicable(self):
-        turns,raw,context=self.verification()
-        raw['identity_verification']['verification']['protected_disclosure']={'status':'absent','evidence':[]}
-        self.assertEqual(self.check(raw,turns[:3],context)['identity_verification']['status'],'not_applicable')
-    def test_incomplete_transcript_requires_review(self):
-        turns,raw,context=self.verification()
-        self.assertEqual(self.check(raw,turns,context,{'incomplete':True})['identity_verification']['status'],'needs_review')
+        turns[2]['text']='132 Market Street'
+        identifier=raw['identity_verification']['verification']['identifiers'][0]
+        identifier.update(field='address',response_evidence=[ref(turns[2])])
+        turns[-1]['timestamp_ms']=0
+        self.assertEqual(self.check(raw,turns)['identity_verification']['status'],'pass')
+    def test_expected_collector_name_ignores_consumer_name_and_accepts_transcription(self):
+        turns=[turn(1,'Hi, this is Rachel Carter'),turn(2,'Yes, this is Rachel','consumer'),
+               turn(3,'Hi, this is Aditya Devedi from Orion Capital Solutions')]
+        result=self.check({},turns,{'collector_name':'Aditya Dwibedi'})['collector_full_name']
+        self.assertEqual(result['status'],'pass')
+        self.assertIn('Aditya Devedi',result['reason'])
+        self.assertEqual(result['evidence'][0]['turn_id'],'turn-3')
+        result=self.check({'collector_full_name':{'status':'pass','evidence':[ref(turns[0])]}},turns[:2],{'collector_name':'Aditya Dwibedi'})['collector_full_name']
+        self.assertNotEqual(result['status'],'pass')
 
 if __name__=='__main__':unittest.main()

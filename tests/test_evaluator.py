@@ -2,6 +2,7 @@
 import asyncio
 import importlib.util
 import json
+from scenario_loader import load_scenarios
 import os
 from pathlib import Path
 import sys
@@ -46,19 +47,46 @@ class EvaluatorTests(unittest.TestCase):
             async def post(self,url,**kwargs):
                 owner.payload=kwargs['json']
                 return SimpleNamespace(raise_for_status=lambda:None,json=lambda:{'choices':[{'message':{'content':'{}'}}]})
-        scenario=json.loads((ROOT/'scenarios.json').read_text())[0]
+        scenario=load_scenarios()[0]
         self.turns += [
             {'id':'turn-2','speaker':'agent','text':'What is your debit card number?'},
             {'id':'turn-3','speaker':'consumer','text':'4117 8272 9473 6624, expires 12/30, code 872.'},
             {'id':'turn-4','speaker':'consumer','text':'Yes, I agree to pay $200 Friday.'}
         ]
         with patch.object(module,'httpx',SimpleNamespace(AsyncClient=Client)), patch.dict(os.environ,{'OPENAI_API_KEY':'offline-placeholder'}):
-            asyncio.run(module.evaluate(self.turns,{}, {},scenario))
+            asyncio.run(module.evaluate(self.turns,{}, {},scenario,collector_name='Aditya Dwibedi'))
         payload=json.loads(self.payload['messages'][1]['content'])
         self.assertEqual(payload['scenario']['account'],scenario['account'])
         self.assertEqual(payload['scenario']['verification_reference']['date_of_birth'],scenario['consumer']['date_of_birth'])
         self.assertNotIn('mock_payment_card',payload['scenario'])
         self.assertNotIn('hidden_facts',payload['scenario'])
         self.assertEqual(payload['turns'],self.turns)
+        self.assertEqual(payload['scenario']['collector_name'],'Aditya Dwibedi')
+
+class GradeTests(unittest.TestCase):
+    def data(self):
+        return {'compliance':{k:{'status':'pass'} for k in module.COMPLIANCE},
+                'performance':{k:{'status':'scored','score':5} for k in module.PERFORMANCE}}
+    def test_grade_boundaries_and_colours(self):
+        for rating,score,grade,colour in ((5,100,'A','blue'),(4,88,'B','green'),(3,76,'C','yellow'),(2,64,'D','orange'),(1,52,'F','red')):
+            data=self.data()
+            for item in data['performance'].values(): item['score']=rating
+            result=module.calculate_grade(data)
+            self.assertEqual((result['score'],result['grade'],result['colour']),(score,grade,colour))
+    def test_only_mini_miranda_automatically_fails(self):
+        for key in module.COMPLIANCE:
+            data=self.data();data['compliance'][key]['status']='fail'
+            result=module.calculate_grade(data)
+            self.assertEqual(result['result'],'fail' if key=='mini_miranda' else 'pass')
+            self.assertEqual(bool(result['auto_fail_reasons']),key=='mini_miranda')
+    def test_not_applicable_and_review(self):
+        data=self.data();data['compliance']['payment_security']['status']='not_applicable'
+        self.assertEqual(module.calculate_grade(data)['score'],95)
+        data['compliance']['payment_security']['status']='needs_review'
+        result=module.calculate_grade(data)
+        self.assertEqual(result['score'],95);self.assertEqual(result['result'],'pass')
+        data['compliance']['mini_miranda']['status']='fail'
+        result=module.calculate_grade(data)
+        self.assertEqual(result['score'],85);self.assertEqual(result['result'],'fail')
 
 if __name__=='__main__': unittest.main()

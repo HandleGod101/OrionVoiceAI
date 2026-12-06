@@ -2,6 +2,7 @@
 import ast
 import asyncio
 import json
+from scenario_loader import load_scenarios
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,7 +27,7 @@ class LiveSessionTests(unittest.TestCase):
                 owner.url = url
                 owner.payload = kwargs['json']
                 return SimpleNamespace(status_code=owner.status, text='mock error', json=lambda: owner.answer)
-        scenario = json.loads((ROOT/'scenarios.json').read_text())[0]
+        scenario = load_scenarios()[0]
         tree = ast.parse((ROOT/'app.py').read_text())
         handler = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == 'create_live_session')
         self.routes = [n.args[0].value for n in handler.decorator_list]
@@ -60,7 +61,7 @@ class LiveSessionTests(unittest.TestCase):
         self.assertIn('Call direction: inbound', prompt)
         self.assertIn('Communication style: quiet. Difficulty: medium.', prompt)
     def test_full_private_scenario_reaches_model_but_not_response(self):
-        scenario = json.loads((ROOT/'scenarios.json').read_text())[0]
+        scenario = load_scenarios()[0]
         scenario['behavior_rules'].extend(['extra rule'] * 12 + ['final rule must survive'])
         self.ns['scenario_by_id'] = lambda sid: scenario
         result = self.call()
@@ -73,7 +74,7 @@ class LiveSessionTests(unittest.TestCase):
 
     def test_scenarios_without_optional_fields_and_all_variations(self):
         build = self.ns['build_live_instructions']
-        scenarios = json.loads((ROOT/'scenarios.json').read_text())
+        scenarios = load_scenarios()
         for scenario in scenarios:
             for style in ('quiet', 'talkative', 'impatient', 'confused'):
                 for difficulty in ('easy', 'medium', 'hard'):
@@ -84,7 +85,7 @@ class LiveSessionTests(unittest.TestCase):
                         self.assertNotIn('FICTIONAL TRAINING CARD', prompt)
 
     def test_scenario_voice_override_and_default(self):
-        scenarios = json.loads((ROOT/'scenarios.json').read_text())
+        scenarios = load_scenarios()
         for scenario in scenarios:
             self.ns['scenario_by_id'] = lambda sid, scenario=scenario: scenario
             self.call()

@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
 from evaluation.evaluator import evaluate
+from scenario_loader import load_scenarios
 
 load_dotenv()
 BASE_DIR=Path(__file__).resolve().parent
@@ -39,7 +40,7 @@ class SessionRequest(BaseModel):
  call_type:str="outbound"
 
 def scenarios():
- return json.loads((BASE_DIR/"scenarios.json").read_text(encoding="utf-8"))
+ return load_scenarios(BASE_DIR / "scenarios")
 
 def scenario_by_id(sid):
  for s in scenarios():

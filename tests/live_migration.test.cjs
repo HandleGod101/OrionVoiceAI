@@ -131,3 +131,34 @@ test('Taylor and Jordan can request evaluation after ending a call',async t=>{
   assert.doesNotMatch(a.$('resultsHint').textContent,/only for Rachel/);
  }
 });
+test('collector preview formats charge-off amount and payment history',t=>{
+ const a=fixture(t);
+ assert.equal(a.ctx.displayValue('charge_off_amount',2034.62),'$2,034.62');
+ assert.equal(a.ctx.displayValue('payment_history',[{date:'2026-02-21',amount:226.06,status:'Completed'}]),'2026-02-21 — $226.06 — Completed');
+ assert.equal(a.ctx.displayValue('payment_history',[]),'No payments recorded');
+});
+test('name prompt validates input, shows loading dots, and personalises score sends the reference name to evaluator',async t=>{
+ const a=fixture(t);a.run('finalizedCall={turns:[{speaker:"agent",text:"Hello"}]}');
+ const answers=['   ',' Adi '];let prompts=0,resolve,body;
+ a.ctx.window.prompt=()=>{prompts++;return answers.shift();};
+ a.ctx.fetch=async(url,options)=>{assert.equal(url,'/api/evaluate');body=JSON.parse(options.body);return new Promise(r=>resolve=r);};
+ const pending=a.ctx.seeResults();
+ assert.equal(prompts,2);assert.equal(a.run('evaluationBusy'),true);
+ assert.equal(a.$('resultsContent').children[0].children[1].children.length,3);
+ assert.equal(a.$('resultsContent').children[0].children[1].className,'evaluationDots');
+ await a.ctx.seeResults();assert.equal(prompts,2);
+ assert.deepEqual(body,{turns:[{speaker:'agent',text:'Hello'}],collector_name:'Adi'});
+ resolve({ok:true,json:async()=>({grading:{score:85,grade:'B',result:'pass',colour:'green',sections:{}},compliance:{},performance:{}})});
+ await pending;
+ assert.equal(a.$('evaluationHeading').textContent,'Here are your results, Adi.');
+ assert.match(JSON.stringify(a.$('resultsContent')),/85 \/ 100/);
+ assert.match(JSON.stringify(a.$('resultsContent')),/gradeCard--green/);
+ assert.equal(a.run('evaluationBusy'),false);
+ assert.equal(a.$('seeResultsBtn').disabled,false);
+});
+test('cancelling name dialog never starts evaluation',async t=>{
+ const a=fixture(t);a.run('finalizedCall={turns:[{speaker:"agent",text:"Hello"}]}');
+ a.ctx.window.prompt=()=>null;
+ a.ctx.fetch=()=>{throw Error('Must not request evaluation');};
+ await a.ctx.seeResults();assert.equal(a.run('evaluationBusy'),false);
+});

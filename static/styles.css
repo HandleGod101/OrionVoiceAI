@@ -588,3 +588,24 @@ pre{
 .evaluationNotes--improvements{border-color:#E6CE88;background:#FFFAEA}
 .evaluationNotes ul{margin:0;padding-left:20px}
 .evaluationNotes li{margin:5px 0;font-size:13px;line-height:1.5}
+
+/* Weighted scorecard and accessible loading indicator. */
+.gradeCard{padding:22px;border:2px solid var(--grade-border);border-radius:var(--radius-md);background:var(--grade-bg);color:var(--grade-ink)}
+.gradeCard--blue{--grade-border:#2563eb;--grade-bg:#eff6ff;--grade-ink:#1e40af}
+.gradeCard--green{--grade-border:#16a34a;--grade-bg:#f0fdf4;--grade-ink:#166534}
+.gradeCard--yellow{--grade-border:#eab308;--grade-bg:#fefce8;--grade-ink:#713f12}
+.gradeCard--orange{--grade-border:#ea580c;--grade-bg:#fff7ed;--grade-ink:#9a3412}
+.gradeCard--red{--grade-border:#dc2626;--grade-bg:#fef2f2;--grade-ink:#991b1b}
+.gradeCard--neutral{--grade-border:#64748b;--grade-bg:#f8fafc;--grade-ink:#334155}
+.gradeScore{font-size:clamp(25px,5vw,40px);font-weight:800;line-height:1.2}
+.gradeVerdict{font-size:22px;font-weight:700;margin-top:8px}
+.gradeSections{border-top:1px solid var(--grade-border);margin-top:16px;padding-top:8px}
+.gradeCard p{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#evaluationHeading{overflow-wrap:anywhere}
+.evaluationLoading{display:flex;align-items:baseline;gap:4px;padding:18px 0;font-weight:600}
+.evaluationDots{display:inline-flex;gap:2px}
+.evaluationDots span{animation:evaluationDot 1.2s ease-in-out infinite}
+.evaluationDots span:nth-child(2){animation-delay:.2s}
+.evaluationDots span:nth-child(3){animation-delay:.4s}
+@keyframes evaluationDot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.evaluationDots span{animation:none}}

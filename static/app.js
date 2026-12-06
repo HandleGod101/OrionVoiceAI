@@ -13,10 +13,13 @@ let transcriptIncomplete = false;
 let finalizedCall = null;
 let activeScenarioId = null;
 let evaluationBusy = false;
+let evaluationDisplayName = "";
 let resolvedVariation = {};
 let callStartedAt = null;
 let callEndedAt = null;
 function resetEvaluation() {
+    evaluationDisplayName = "";
+    $("evaluationHeading").textContent = "Call evaluation";
     evaluationTurns = []; transcriptIncomplete = false;
     finalizedCall = null; activeScenarioId = null; callStartedAt = null; callEndedAt = null;
     $("resultsHint").textContent = "";
@@ -170,6 +173,11 @@ function displayLabel(key) {
 
 function displayValue(key, value) {
     if (value == null || value === "") return "Not provided";
+    if (key === "payment_history" && Array.isArray(value)) {
+        return value.length ? value.map(payment =>
+            `${payment.date} — ${displayValue("payment_amount", payment.amount)} — ${payment.status}`
+        ).join("; ") : "No payments recorded";
+    }
     if (typeof value === "boolean") {
         return value ? "Yes" : "No";
     }
@@ -810,9 +818,11 @@ async function finishAndPrepareResults() {
     evaluationBusy = false;
 }
 function renderResults(data) {
+    $("evaluationHeading").textContent = evaluationDisplayName
+        ? `Here are your results, ${evaluationDisplayName}.` : "Call evaluation";
     const root = $("resultsContent"); root.replaceChildren();
     const heading = (text) => {const h=document.createElement("h3");h.textContent=text;root.append(h);};
-    const line = (label, status, reason, evidence, score) => {
+    const line = (label, status, reason, evidence, score, points, maxPoints) => {
         const statusClass = score == null
             ? status
             : score >= 4 ? "pass" : score <= 1 ? "fail" : "needs_review";
@@ -820,21 +830,49 @@ function renderResults(data) {
         const header=document.createElement("div");header.className="evaluationItemHeader";
         const title=document.createElement("strong");title.textContent=label;
         const tag=document.createElement("span");tag.className="evaluationStatus " + statusClass;
-        tag.textContent=score == null ? status.replaceAll("_", " ") : `${score}/5`;
+        tag.textContent = maxPoints != null
+            ? status === "not_applicable" ? `0/${maxPoints} · Not applicable` : points == null ? "Needs review" : `${points}/${maxPoints} · ${score == null ? status : `${score}/5 rating`}`
+            : score == null ? status.replaceAll("_", " ") : `${score}/5`;
         header.append(title,tag);article.append(header);
         const detail=document.createElement("p");detail.textContent=reason;article.append(detail);
         (evidence||[]).forEach(ev => {const quote=document.createElement("blockquote");
             quote.textContent=`${ev.turn_id}: “${ev.quote}”`;article.append(quote);});root.append(article);
     };
-    heading("Compliance — evidence-based checks");
+    const grading = data.grading;
+    if (grading) {
+        const card=document.createElement("section");
+        const colour=["blue","green","yellow","orange","red","neutral"].includes(grading.colour) ? grading.colour : "neutral";
+        card.className=`gradeCard gradeCard--${colour}`;
+        const score=document.createElement("div");score.className="gradeScore";
+        score.textContent=grading.score == null ? "Score pending review" : `${grading.score} / 100`;
+        const verdict=document.createElement("div");verdict.className="gradeVerdict";
+        verdict.textContent=grading.result === "pending" ? "PENDING REVIEW" : `${grading.grade} — ${grading.result.toUpperCase()}`;
+        card.append(score,verdict);
+        for (const reason of grading.auto_fail_reasons || []) {
+            const p=document.createElement("p");p.textContent=`Automatic fail: ${reason}`;card.append(p);
+        }
+        if (grading.pending_checks?.length) {
+            const p=document.createElement("p");
+            p.textContent="Review needed: " + grading.pending_checks.map(k=>k.replaceAll("_"," ").replace("."," / ")).join(", ");
+            card.append(p);
+        }
+        const totals=document.createElement("div");totals.className="gradeSections";
+        for (const [key,section] of Object.entries(grading.sections || {})) {
+            const p=document.createElement("p");
+            p.textContent=`${key === "compliance" ? "Compliance" : "Collection performance"}: ${section.earned}/${section.available} points · ${section.pending ? "pending review" : `${section.weighted_score}/${section.weight} weighted points`}`;
+            totals.append(p);
+        }
+        card.append(totals);root.append(card);
+    }
+    heading("Compliance — 40% of grade");
     for (const [key,item] of Object.entries(data.compliance || {})) {
-        line(key.replaceAll("_"," "),item.status,item.reason,item.evidence);
+        line(key.replaceAll("_"," "),item.status,item.reason,item.evidence,undefined,item.points,item.max_points);
         for (const [component,detail] of Object.entries(item.components || {})) {
             line(`${key.replaceAll("_"," ")} / ${component.replaceAll("_"," ")}`, detail.status, detail.reason, detail.evidence);
         }
     }
-    heading("Collection effectiveness");
-    for (const [key,item] of Object.entries(data.performance || {})) line(key.replaceAll("_"," "),item.status,item.reason,item.evidence,item.score);
+    heading("Collection performance — 60% of grade");
+    for (const [key,item] of Object.entries(data.performance || {})) line(key.replaceAll("_"," "),item.status,item.reason,item.evidence,item.score,item.points,item.max_points);
     if (data.outcome) {
         heading("Call outcome");
         line("Observed outcome", data.outcome.status, data.outcome.reason, data.outcome.evidence);
@@ -866,6 +904,12 @@ async function seeResults() {
     if (!finalizedCall.turns.some(t=>t.speaker==="agent")) {
         $("resultsHint").textContent="No collector transcript was captured. Evaluation cannot proceed.";return;
     }
+    let enteredName = window.prompt("Please enter your FULL name to see your evaluation:", evaluationDisplayName);
+    while (enteredName !== null && (!enteredName.trim() || enteredName.trim().length > 100)) {
+        enteredName = window.prompt("Please enter a name between 1 and 100 characters:", "");
+    }
+    if (enteredName === null) return;
+    evaluationDisplayName = enteredName.trim();
     evaluationBusy=true;
     $("startBtn").disabled=true;
     $("seeResultsBtn").disabled=true;
@@ -873,15 +917,22 @@ async function seeResults() {
     $("resultsContent").hidden=false;
     $("evaluationToggleBtn").setAttribute("aria-expanded", "true");
     $("evaluationToggleBtn").setAttribute("aria-label", "Collapse call evaluation");
-    $("resultsContent").textContent="Evaluating this call…";
+    $("evaluationHeading").textContent = "Call evaluation";
+    const loading=document.createElement("div");loading.className="evaluationLoading";loading.setAttribute("role","status");
+    const label=document.createElement("span");label.textContent="Evaluating your call";
+    const dots=document.createElement("span");dots.className="evaluationDots";dots.setAttribute("aria-hidden","true");
+    for (let i=0;i<3;i++) {const dot=document.createElement("span");dot.textContent=".";dots.append(dot);}
+    loading.append(label,dots);$("resultsContent").replaceChildren(loading);
+    $("resultsContent").setAttribute("aria-busy","true");
     try {
-        const res=await fetch("/api/evaluate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(finalizedCall)});
+        const res=await fetch("/api/evaluate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...finalizedCall, collector_name: evaluationDisplayName})});
         if (!res.ok) throw new Error((await res.json().catch(()=>({}))).detail||`HTTP ${res.status}`);
-        renderResults(await res.json());
-        $("resultsHint").textContent="";
+        const result = await res.json();
+        renderResults(result);
+        $("resultsHint").textContent=result.email_delivery?.message || "";
     } catch(e) {
         $("resultsContent").textContent="Evaluation failed: "+e.message+". You can retry while this page remains open.";
-    } finally {evaluationBusy=false;$("seeResultsBtn").disabled=false;$("startBtn").disabled=false;}
+    } finally {$("resultsContent").setAttribute("aria-busy","false");evaluationBusy=false;$("seeResultsBtn").disabled=false;$("startBtn").disabled=false;}
 }
 
 function toggleEvaluation() {

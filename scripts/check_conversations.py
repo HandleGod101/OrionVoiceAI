@@ -6,6 +6,7 @@ import ast
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 from urllib.parse import quote
 from datetime import datetime, timezone
@@ -13,6 +14,8 @@ from dotenv import load_dotenv
 from websockets.sync.client import connect
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scenario_loader import load_scenarios
 load_dotenv(ROOT / '.env')
 key = os.getenv('OPENAI_API_KEY', '').strip()
 if not key:
@@ -21,7 +24,7 @@ source = (ROOT / 'app_old.py').read_text()
 node = next(n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name == 'prompt')
 namespace = {'json': json}
 exec(compile(ast.Module(body=[node], type_ignores=[]), 'app_old.py', 'exec'), namespace)
-scenario = next(s for s in json.loads((ROOT / 'scenarios.json').read_text()) if s['consumer']['name'] == 'Rachel Carter')
+scenario = next(s for s in load_scenarios() if s['consumer']['name'] == 'Rachel Carter')
 # Use the legacy Realtime model default if the environment has no override.
 model = os.getenv('OPENAI_REALTIME_MODEL', 'gpt-realtime-2.1').strip()
 variation = {'communication': 'quiet', 'difficulty': 'medium'}

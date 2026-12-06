@@ -24,6 +24,8 @@ import websocket
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scenario_loader import load_scenarios
 load_dotenv(ROOT/'.env')
 KEY = os.getenv('OPENAI_API_KEY','').strip()
 MODEL = os.getenv('OPENAI_LIVE_MODEL','gpt-live-1').strip()
@@ -32,7 +34,7 @@ TREE = ast.parse(SOURCE)
 BUILDER = next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=='build_live_instructions')
 NS={'json':json}
 exec(compile(ast.Module(body=[BUILDER],type_ignores=[]),'app.py','exec'),NS)
-SCENARIO=next(s for s in json.loads((ROOT/'scenarios.json').read_text()) if s['id']=='failed_payment_arrangement')
+SCENARIO=next(s for s in load_scenarios() if s['id']=='failed_payment_arrangement')
 # Read the actual startup payload from the handler, replacing only WebRTC transport.
 HANDLER=next(n for n in TREE.body if isinstance(n,ast.AsyncFunctionDef) and n.name=='create_live_session')
 PAYLOAD=next(n for n in ast.walk(HANDLER) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='payload' for t in n.targets))
@@ -56,7 +58,7 @@ class Call:
         self.config['audio']['format']={'type':'audio/pcm','rate':24000}
         self.info={'label':label,'direction':direction,'requested_model':MODEL,'variation':self.variation,
           'method':'Continuous Live WebSocket audio; collector lines synthesized with macOS Samantha. Actual provider captions. No browser/ringing test.',
-          'source_sha256':{p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in ('app.py','scenarios.json','static/app.js')},
+          'source_sha256':{p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in ('app.py','scenario_loader.py','static/app.js', *(str(path.relative_to(ROOT)) for path in sorted((ROOT/'scenarios').glob('*.json'))))},
           'instructions_sha256':hashlib.sha256(instructions.encode()).hexdigest(),'created_local':datetime.now(ZoneInfo('America/New_York')).isoformat()}
         (DEST/f'{label}.instructions.txt').write_text(instructions)
         self.ws=websocket.create_connection('wss://api.openai.com/v1/live/sessions',header=[f'Authorization: Bearer {KEY}'],suppress_origin=True,timeout=30)

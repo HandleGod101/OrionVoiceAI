@@ -1,7 +1,7 @@
 # Orion Voice Trainer V2
 
 ## New in V2
-- JSON scenario library (`scenarios.json`)
+- JSON scenario library (`scenarios/`, one file per character)
 - collector-facing brief separated from hidden AI context
 - communication: quiet / talkative / impatient / confused
 - difficulty: easy / medium / hard
@@ -54,7 +54,16 @@ or  ./run_mac.sh  / ./run_windows.bat
 
 ## Adding your 100 scenarios
 
-You only need to edit `scenarios.json`. Copy an existing object and give it a unique `id` based on the consumer’s name, using lowercase letters and underscores (for example, `Rachel Carter` becomes `rachel_carter`).
+Edit the character’s file in `scenarios/`:
+
+```text
+scenarios/
+├── 01_rachel_carter.json
+├── 02_jordan_miller.json
+└── 03_taylor_brooks.json
+```
+
+Each file contains one scenario object (no surrounding array). The numeric prefixes preserve dropdown order. To add a scenario, copy a file as `04_new_character.json` and assign a unique `id`. Existing IDs remain unchanged so calls and evaluation continue to use the same scenarios. Files are reread on each request; start a new call to use updated instructions.
 
 ```json
 {
@@ -104,7 +113,7 @@ The obsolete `/live-test` page route has been removed. No evaluation model or ru
 
 Rachel's post-call evaluation separates compliance, collection effectiveness, and coaching. It checks account accuracy against the server's scenario account, reasonable urgency, payment attempts, amount/date, objection handling, negotiation, closing, and finalization. Outcome is separate from effort: a genuine refusal can follow a strong collection attempt. Feedback includes evidenced mistakes, suggested alternative wording, missed opportunities, and training exercises.
 
-Configure Rachel's server-side `evaluation_policy.approved_payment_process` in `scenarios.json`; it defaults to `null` pending management input. Contact permission accepts Makayla's question: “Is this the best number to reach you Monday through Friday, 9 AM to 6 PM, and leave a message if needed?” Equivalent reachability questions, “weekdays,” and “9 to 6” in this business-hours context are accepted. The question must cover contact/reachability, days, hours, and leaving a message. Missing elements or an explicitly different window fail when clearly transcribed. The question itself makes the check applicable; a separate callback proposal is not required. When no contact permission or collector callback is discussed, it remains not applicable. There are no client-specific exceptions. These are internal training requirements, not a statement of universal law. Add `account.original_creditor` when known; do not guess it from `rights_holder`. Unknown facts/processes cannot support definitive failures. A transcript cannot verify technical payment security or actual processing.
+Configure Rachel's server-side `evaluation_policy.approved_payment_process` in `scenarios/01_rachel_carter.json`; it defaults to `null` pending management input. Contact permission accepts Makayla's question: “Is this the best number to reach you Monday through Friday, 9 AM to 6 PM, and leave a message if needed?” Equivalent reachability questions, “weekdays,” and “9 to 6” in this business-hours context are accepted. The question must cover contact/reachability, days, hours, and leaving a message. Missing elements or an explicitly different window fail when clearly transcribed. The question itself makes the check applicable; a separate callback proposal is not required. When no contact permission or collector callback is discussed, it remains not applicable. There are no client-specific exceptions. These are internal training requirements, not a statement of universal law. Add `account.original_creditor` when known; do not guess it from `rights_holder`. Unknown facts/processes cannot support definitive failures. A transcript cannot verify technical payment security or actual processing.
 
 Mini-Miranda uses one presence check: pass when the collector states the debt-collection disclosure or a clear equivalent, fail otherwise. “This is an attempt to collect a debt” is sufficient; all three clauses and exact wording are not required. A pass still requires a real collector quote. The result reflects the captured transcript, which can omit speech.
 
@@ -113,3 +122,15 @@ Identity verification tracks the consumer's actual answer and its ordering relat
 The full fictional training conversation, including spoken mock card details, is visible in the transcript and copied text and sent unchanged to the evaluator. No payment masking is applied. Use fictional payment details only; real card data would also be displayed and sent. No new transcript persistence is added.
 
 Offline checks: `python3 -m unittest discover -s tests -p 'test_*.py'` and `node --test tests/live_migration.test.cjs`. These verify request contracts, evidence validation, policy handling, complete payment transcripts, and rendering; they do not establish model grading accuracy. Validate the rubric with representative good, bad, and mixed calls before relying on scores.
+
+### Evaluation scorecard
+
+See results asks for a name in the browser's native prompt before starting evaluation. Cancel stops the request; a blank name is rejected. Animated dots indicate loading. The results heading includes the entered name, which is sent to the evaluator as a name reference. A matching or similar spoken collector introduction is still required; entering the name alone does not earn points.
+
+Compliance contributes 40% and collection performance 60%. Grades: A (90%+, blue), B (80%+, green), C (70%+, yellow), D (60%+, orange), F (below 60%, red). Only a confirmed omitted Mini-Miranda automatically fails the call regardless of score. Other failed checks lose their points. Not-applicable and needs-review checks retain their labels but earn zero points; all criteria remain in the 100-point denominator so every completed evaluation receives a score. Identity verification requires consumer full-name confirmation plus a supplied DOB or address, without checking disclosure timing.
+
+### Email evaluation reports
+
+Every successful evaluation attempts to email the entered collector name, full transcript, score/grade, and complete evaluation JSON to **adwibedi14@gmail.com**. The recipient is fixed on the server. The page shows whether SMTP accepted the message, configuration is missing, or sending failed. SMTP acceptance does not guarantee inbox delivery; check spam as well. Each new evaluation request sends a new report.
+
+Set SMTP_HOST, SMTP_PORT (587 for STARTTLS or 465 for TLS), SMTP_FROM, SMTP_USERNAME, and SMTP_PASSWORD in your local .env, then restart the server. Use credentials supplied for SMTP by your email provider. Do not commit credentials or enter them in chat. No additional Python dependency is required. Without these settings, evaluations still work but emails are not sent. Email errors do not discard results. Reports include the full training transcript, including spoken fictional payment details.
