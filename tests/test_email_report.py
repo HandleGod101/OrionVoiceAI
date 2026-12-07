@@ -11,9 +11,23 @@ class EmailReportTests(unittest.TestCase):
             {"grading":{"score":85,"grade":"B","result":"pass"}, "overall_summary":"Good call"}, "trainer@example.com")
         self.assertEqual(message["To"], RECIPIENT)
         self.assertIn("Adi Dwibedi", message["Subject"])
-        text = message.get_content()
-        for expected in ("Hello Rachel", "Hello Adi", "Rachel Carter", "85/100", "Good call"):
+        text = message.get_body(preferencelist=("plain",)).get_content()
+        for expected in ("Hello Rachel", "Hello Adi", "Rachel Carter", "85 / 100", "Good call"):
             self.assertIn(expected, text)
+
+    def test_html_is_readable_and_escapes_transcript(self):
+        message = build_report("<Adi>", [{"speaker":"agent","text":"<script>alert(1)</script>"}],
+            {}, {"grading":{"score":80,"grade":"B","result":"pass"},
+                 "compliance":{"mini_miranda":{"status":"pass","points":10,"max_points":10,"reason":"Disclosure given"}},
+                 "improvements":["Ask for payment"]}, "trainer@example.com")
+        html = message.get_body(preferencelist=("html",)).get_content()
+        self.assertIn("80 / 100", html)
+        self.assertIn("Mini miranda", html)
+        self.assertIn("Full conversation", html)
+        self.assertIn("Ask for payment", html)
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertIn("&lt;Adi&gt;", html)
 
     def test_missing_configuration_does_not_connect(self):
         with patch.dict("os.environ", {}, clear=True), patch("smtplib.SMTP") as smtp:
