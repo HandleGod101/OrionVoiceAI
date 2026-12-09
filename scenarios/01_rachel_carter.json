@@ -1,6 +1,6 @@
 {
   "id": "failed_payment_arrangement",
-  "name": "Rachel Carter - Failed Payment Arrangement",
+  "name": "Rachel Carter - Failed Payment Arrangement Due to Misclick",
   "description": "Consumer calls after receiving a message and believes she recently attempted to set up a new payment arrangement online.",
   "collector_brief": "The consumer is returning a recent contact from Orion. Determine why they are calling and handle the conversation naturally.",
   "consumer": {

@@ -92,34 +92,23 @@ header{
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: clamp(24px, 4vw, 32px);
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--teal-dark);
 }
-/* Three small ambient bars beside the eyebrow — a quiet nod to "this is a
-   voice product," independent of call state, always gently alive. */
+/* Brand icon uses the same footprint as the previous bars. */
 .eyebrow::before{
   content: '';
-  display: inline-flex;
-  width: 14px;
-  height: 11px;
-  background-image:
-    linear-gradient(var(--teal), var(--teal)),
-    linear-gradient(var(--teal), var(--teal)),
-    linear-gradient(var(--teal), var(--teal));
-  background-size: 3px 60%, 3px 100%, 3px 45%;
-  background-position: left center, center center, right center;
-  background-repeat: no-repeat;
-  animation: eyebrowBars 1.8s ease-in-out infinite;
-}
-@keyframes eyebrowBars{
-  0%, 100%{ opacity: 0.55; }
-  50%{ opacity: 1; }
+  display: inline-block;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  background: url('/static/favicon.svg') center / contain no-repeat;
 }
 
 h1{
-  font-size: clamp(24px, 4vw, 32px);
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.01em;
   margin: 8px 0 6px;
@@ -600,3 +589,47 @@ pre{
 .evaluationDots span:nth-child(3){animation-delay:.4s}
 @keyframes evaluationDot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 @media(prefers-reduced-motion:reduce){.evaluationDots span{animation:none}}
+
+/* ==========================================================================
+   Call orb — reacts to call state (body[data-call], set by ui.js).
+   idle: quiet · ringing: rings + shaking phone · connecting: spinner ·
+   live: brass glow that swells with the consumer's voice (--level).
+   ========================================================================== */
+.orbWrap{ display: grid; place-items: center; padding: 22px 0 4px; }
+.orb{ --level: 0; position: relative; width: 132px; height: 132px; display: grid; place-items: center; }
+.orbCore{
+  position: relative; z-index: 1; width: 92px; height: 92px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 28%, var(--surface), var(--paper) 55%, var(--line));
+  border: 1px solid var(--line);
+  color: var(--ink-muted);
+  transform: scale(calc(1 + var(--level) * .22));
+  transition: transform 90ms linear, background .4s, color .4s, border-color .4s;
+  animation: orbIdle 6s ease-in-out infinite;
+}
+.orbCore svg{ width: 30px; height: 30px; fill: currentColor; }
+.orbRing{ position: absolute; inset: 20px; border-radius: 50%; border: 1.5px solid var(--teal); opacity: 0; pointer-events: none; }
+.orbRing:nth-child(2){ animation-delay: .8s !important; }
+
+@keyframes orbIdle{ 0%,100%{ box-shadow: 0 0 0 0 rgba(15,92,76,0); } 50%{ box-shadow: 0 0 0 8px rgba(15,92,76,.07); } }
+@keyframes orbPing{ from{ transform: scale(1); opacity: .55; } to{ transform: scale(1.65); opacity: 0; } }
+@keyframes orbSpin{ to{ transform: rotate(360deg); } }
+@keyframes orbGlow{ 0%,100%{ box-shadow: 0 0 30px -4px rgba(184,99,27,.55); } 50%{ box-shadow: 0 0 52px 2px rgba(184,99,27,.7); } }
+@keyframes orbShake{ 0%,100%{ rotate: 0deg; } 15%,45%{ rotate: -10deg; } 30%,60%{ rotate: 10deg; } 75%{ rotate: 0deg; } }
+
+body[data-call="ringing"] .orbRing{ animation: orbPing 1.6s ease-out infinite; }
+body[data-call="ringing"] .orbCore{ color: var(--teal); border-color: var(--teal); animation: none; }
+body[data-call="ringing"] .orbCore svg{ animation: orbShake 1.6s ease-in-out infinite; }
+
+body[data-call="connecting"] .orbRing:first-of-type{
+  opacity: 1; border-color: rgba(15,92,76,.2); border-top-color: var(--teal);
+  animation: orbSpin .9s linear infinite;
+}
+body[data-call="connecting"] .orbCore{ color: var(--teal); animation: none; }
+
+body[data-call="live"] .orbCore{
+  color: #fff; border-color: transparent;
+  background: radial-gradient(circle at 35% 28%, #E58A3F, var(--brass) 70%);
+  animation: orbGlow 2.4s ease-in-out infinite;
+}
+body[data-call="live"] .orbRing{ border-color: var(--brass); animation: orbPing 2.4s ease-out infinite; }
