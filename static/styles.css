@@ -633,3 +633,23 @@ body[data-call="live"] .orbCore{
   animation: orbGlow 2.4s ease-in-out infinite;
 }
 body[data-call="live"] .orbRing{ border-color: var(--brass); animation: orbPing 2.4s ease-out infinite; }
+/* Collapsed troubleshooting stays below the main call interface. */
+.troubleshooting{ margin-top: 16px; }
+.troubleshooting > summary{ cursor: pointer; font-weight: 600; font-size: 14px; }
+.troubleshooting > summary:focus-visible{ outline: 2px solid var(--teal); outline-offset: 5px; }
+.troubleshooting .debugPanel{ margin-top: 16px; }
+.troubleshooting .debugLog > pre{ max-height: 280px; overflow: auto; }
+
+/* Call controls on the left, transcript on the right on desktop. */
+.callWorkspace{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+.callWorkspace > .card{ min-width: 0; margin-bottom: 0; }
+.callWorkspace > .panel{ position: static; }
+@media (min-width: 900px){
+  .callWorkspace{ grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr); align-items: stretch; }
+  .callWorkspace > .controls{ grid-column: 1; grid-row: 1; }
+  /* Let the controls determine row height; long transcripts scroll inside it. */
+  .callWorkspace > .panel{ grid-column: 2; grid-row: 1; height: auto; min-height: 0; contain: size; }
+}
+@media (max-width: 899px){
+  .callWorkspace > .controls{ grid-row: 1; }
+}

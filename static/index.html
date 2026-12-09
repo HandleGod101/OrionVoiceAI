@@ -34,6 +34,22 @@
     <div id="accountDebrief" class="accountDebrief" aria-live="polite"></div>
   </section>
 
+  <!-- Live transcript and call controls -------------------------------- -->
+  <section class="callWorkspace">
+
+    <section class="card panel">
+      <div class="sectionTitle">
+        <h2>Live transcript</h2>
+        <div class="transcriptActions">
+          <button id="copyTranscript" class="textButton" type="button" aria-live="polite">Copy</button>
+          <button id="clearTranscript" class="textButton" type="button">Clear</button>
+        </div>
+      </div>
+      <div id="transcript" class="transcript">
+        <div class="empty">Your conversation will show up here once the call starts.</div>
+      </div>
+    </section>
+
   <!-- Step 2: the call ---------------------------------------------------- -->
   <section class="card controls">
     <h2>2. Start the call</h2>
@@ -80,6 +96,8 @@
     </div>
   </section>
 
+  </section>
+
   <p id="resultsHint" class="sub" aria-live="polite"></p>
   <section id="resultsPanel" class="card hidden" aria-live="polite">
     <div class="evaluationTitle">
@@ -92,27 +110,12 @@
     <div id="resultsContent"></div>
   </section>
 
-  <!-- Transcript + troubleshooting ---------------------------------------- -->
-  <section class="grid">
+  <div id="errorBox" class="errorBox hidden" role="alert"></div>
+  <audio id="remoteAudio" autoplay></audio>
 
-    <section class="card panel">
-      <div class="sectionTitle">
-        <h2>Live transcript</h2>
-        <div class="transcriptActions">
-          <button id="copyTranscript" class="textButton" type="button" aria-live="polite">Copy</button>
-          <button id="clearTranscript" class="textButton" type="button">Clear</button>
-        </div>
-      </div>
-      <div id="transcript" class="transcript">
-        <div class="empty">Your conversation will show up here once the call starts.</div>
-      </div>
-    </section>
-
-    <section class="card panel">
+  <details class="card troubleshooting">
+    <summary>Troubleshooting</summary>
       <div class="debugPanel">
-        <div class="sectionTitle">
-          <h2>Troubleshooting</h2>
-        </div>
         <p class="sub" style="margin-bottom:12px;">Only needed if a call won't connect. Safe to ignore otherwise.</p>
         <button id="healthBtn" class="secondary small" type="button">Check server connection</button>
         <div class="debugLog" style="margin-top:12px;">
@@ -122,12 +125,8 @@
           <button id="copyDebug" class="textButton" type="button">Copy log</button>
         </div>
       </div>
-    </section>
+  </details>
 
-  </section>
-
-  <div id="errorBox" class="errorBox hidden" role="alert"></div>
-  <audio id="remoteAudio" autoplay></audio>
 
 </main>
 <script src="/static/app.js?v=4"></script>
