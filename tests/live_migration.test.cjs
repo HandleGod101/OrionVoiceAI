@@ -41,7 +41,7 @@ function fixture(t){
   fetch:async(url,opts)=>{
    if(url!='/api/session')return new Promise(()=>{});
    requests.push({url,...JSON.parse(opts.body)});
-   return {ok:true,json:async()=>({sdp:'v=0 fake answer',session_id:'live_mock',model:'gpt-live-1',variation:{communication:'quiet',difficulty:'medium'},scenario:{id:'failed_payment_arrangement',name:'Rachel',consumer_name:'Rachel Carter'}})};
+   return {ok:true,json:async()=>({sdp:'v=0 fake answer',session_id:'live_mock',model:'gpt-live-1',scenario:{id:'failed_payment_arrangement',name:'Rachel',consumer_name:'Rachel Carter'}})};
   }});
  vm.runInContext(fs.readFileSync('static/app.js','utf8'),ctx);
  t.after(()=>ctx.end());

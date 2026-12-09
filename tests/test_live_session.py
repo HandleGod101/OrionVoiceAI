@@ -34,14 +34,12 @@ class LiveSessionTests(unittest.TestCase):
         handler.decorator_list = []
         self.ns = dict(json=json, OPENAI_API_KEY='test-placeholder', LIVE_MODEL='gpt-live-1',
                        LiveSessionRequest=object, HTTPException=HTTPException,
-                       OPTIONS={'communication': ['quiet'], 'difficulty': ['medium']},
                        scenario_by_id=lambda sid: scenario,
-                       resolve_for_scenario=lambda s,v,k: v,
                        log=SimpleNamespace(error=lambda *args: None),
                        httpx=SimpleNamespace(AsyncClient=Client, RequestError=ConnectionError))
         builder = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'build_live_instructions')
         exec(compile(ast.Module(body=[builder, handler], type_ignores=[]), 'app.py','exec'), self.ns)
-        self.body = SimpleNamespace(scenario_id=scenario['id'],call_type='outbound',communication='quiet',difficulty='medium',sdp='offer')
+        self.body = SimpleNamespace(scenario_id=scenario['id'],call_type='outbound',sdp='offer')
     def call(self): return asyncio.run(self.ns['create_live_session'](self.body))
     def test_main_and_test_routes_share_live_handler(self):
         self.assertEqual(set(self.routes), {'/api/session', '/api/live/session'})
@@ -54,12 +52,14 @@ class LiveSessionTests(unittest.TestCase):
         self.assertEqual(result['scenario']['id'], self.body.scenario_id)
         self.assertNotIn('client_secret', result)
         self.assertEqual(self.payload['session']['input'][0]['role'], 'developer')
-    def test_inbound_and_variations_reach_live_prompt(self):
+    def test_inbound_prompt_has_no_mood_controls(self):
         self.body.call_type='inbound'
         self.call()
         prompt=self.payload['session']['instructions']
         self.assertIn('Call direction: inbound', prompt)
-        self.assertIn('Communication style: quiet. Difficulty: medium.', prompt)
+        self.assertNotIn('Communication style:', prompt)
+        self.assertNotIn('Difficulty:', prompt)
+        self.assertNotIn('variation', self.call())
     def test_full_private_scenario_reaches_model_but_not_response(self):
         scenario = load_scenarios()[0]
         scenario['behavior_rules'].extend(['extra rule'] * 12 + ['final rule must survive'])
@@ -72,17 +72,14 @@ class LiveSessionTests(unittest.TestCase):
         self.assertIn('final rule must survive', prompt)
         self.assertNotIn(scenario['mock_payment_card']['number'], json.dumps(result))
 
-    def test_scenarios_without_optional_fields_and_all_variations(self):
+    def test_all_scenarios_use_character_guidance_without_mood_configuration(self):
         build = self.ns['build_live_instructions']
-        scenarios = load_scenarios()
-        for scenario in scenarios:
-            for style in ('quiet', 'talkative', 'impatient', 'confused'):
-                for difficulty in ('easy', 'medium', 'hard'):
-                    prompt = build(scenario, {'communication': style, 'difficulty': difficulty}, 'outbound')
-                    self.assertIn(scenario['consumer']['name'], prompt)
-                    self.assertIn(json.dumps(scenario['resolution_behavior'], ensure_ascii=False), prompt)
-                    if 'mock_payment_card' not in scenario:
-                        self.assertNotIn('FICTIONAL TRAINING CARD', prompt)
+        for scenario in load_scenarios():
+            prompt = build(scenario, 'outbound')
+            self.assertIn(scenario['consumer']['name'], prompt)
+            self.assertIn(json.dumps(scenario['resolution_behavior'], ensure_ascii=False), prompt)
+            self.assertNotIn('allowed_variations', scenario)
+            self.assertNotIn('locked_traits', scenario)
 
     def test_scenario_voice_override_and_default(self):
         scenarios = load_scenarios()

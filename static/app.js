@@ -14,7 +14,6 @@ let finalizedCall = null;
 let activeScenarioId = null;
 let evaluationBusy = false;
 let evaluationDisplayName = "";
-let resolvedVariation = {};
 let callStartedAt = null;
 let callEndedAt = null;
 function resetEvaluation() {
@@ -34,7 +33,6 @@ function resetEvaluation() {
 let consumerName = "Consumer";
 
 let scenarios = [];
-let opts = {};
 let activeCallId = 0;
 let callDirection = "outbound";
 let callPhase = "idle";
@@ -192,13 +190,8 @@ function displayValue(key, value) {
 
 
 async function setup() {
-    const [scenarioResponse, optionsResponse] = await Promise.all([
-        fetch("/api/scenarios", { cache: "no-store" }),
-        fetch("/api/options", { cache: "no-store" })
-    ]);
-
+    const scenarioResponse = await fetch("/api/scenarios", { cache: "no-store" });
     scenarios = await scenarioResponse.json();
-    opts = await optionsResponse.json();
 
     // Populate scenario dropdown
     $("scenario").innerHTML = scenarios
@@ -211,7 +204,6 @@ async function setup() {
         .join("");
 
     renderAccountDebrief();
-    await loadScenarioOptions();
     health();
 }
 
@@ -268,115 +260,15 @@ function renderAccountDebrief() {
 }
 
 
-async function loadScenarioOptions() {
-    const scenarioId = $("scenario").value;
-
-    const response = await fetch(
-        `/api/scenarios/${encodeURIComponent(scenarioId)}/options`,
-        { cache: "no-store" }
-    );
-
-    if (!response.ok) {
-        throw Error(
-            `Could not load scenario options: ${response.status}`
-        );
-    }
-
-    const scenarioOptions = await response.json();
-
-    for (const [key, config] of Object.entries(scenarioOptions)) {
-        const select = $(key);
-
-        // Some scenario fields may exist only on the backend and intentionally
-        // have no visible control in index.html.
-        //
-        // Do NOT crash if the backend returns one of those fields.
-        // The backend will resolve that value when the call starts.
-        if (!select) {
-            log(
-                `No visible control for scenario option "${key}"; ` +
-                `backend will resolve it.`
-            );
-            continue;
-        }
-
-        const values = config.values || [];
-
-        const valueOptions = values
-            .map(
-                (value) =>
-                    `<option value="${value}">
-                        ${title(value)}
-                    </option>`
-            )
-            .join("");
-
-        if (config.locked) {
-            select.innerHTML = valueOptions;
-            select.value = config.locked_value;
-            select.disabled = true;
-            select.dataset.scenarioLocked = "true";
-        } else {
-            select.innerHTML =
-                `<option value="random">🎲 Random</option>` +
-                valueOptions;
-
-            select.value = "random";
-            select.disabled = false;
-            select.dataset.scenarioLocked = "false";
-        }
-    }
-
-    log(
-        "Scenario-specific options loaded.",
-        scenarioOptions
-    );
-}
-
-
 function body() {
-    return {
-        scenario_id: $("scenario").value,
-
-        // Only include controls that actually exist in the page.
-        // Backend-only options are intentionally omitted and will
-        // be resolved server-side.
-        call_type: $("callDirection").value,
-        ...Object.fromEntries(
-            Object.keys(opts)
-                .filter((key) => $(key))
-                .map((key) => [
-                    key,
-                    $(key).value
-                ])
-        )
-    };
+    return {scenario_id: $("scenario").value, call_type: $("callDirection").value};
 }
-
 
 function lock(locked) {
-    const controls = [
-        "callDirection",
-        "scenario",
-        ...Object.keys(opts),
-        "randomizeBtn"
-    ];
-
-    controls.forEach((key) => {
-        const element = $(key);
-
-        if (!element) {
-            return;
-        }
-
-        const scenarioLocked =
-            element.dataset.scenarioLocked === "true";
-
-        element.disabled =
-            locked || scenarioLocked;
-    });
+    for (const key of ["callDirection", "scenario"]) {
+        $(key).disabled = locked;
+    }
 }
-
 
 function turn(who, text, kind) {
     if (!text?.trim()) {
@@ -551,10 +443,9 @@ async function connectLive(callId) {
         if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || data));
     } finally { clearTimeout(timeout); if (liveRequest === controller) liveRequest = null; }
     if (!current()) return;
-    resolvedVariation = data.variation || {};
     activeScenarioId = data.scenario.id;
     consumerName = data.scenario.consumer_name?.trim().split(/\s+/)[0] || "Consumer";
-    $("activeConfig").textContent = `${data.scenario.name} • ${Object.values(resolvedVariation).map(title).join(" • ")}`;
+    $("activeConfig").textContent = data.scenario.name;
     log("GPT-Live session created", {model: data.model, session_id: data.session_id});
     liveStartTimeout = setTimeout(() => {
         if (current() && callPhase !== "live") { error("GPT-Live did not start in time."); end(true); }
@@ -805,8 +696,7 @@ async function finishAndPrepareResults() {
         scenario_id: activeScenarioId,
         turns: evaluationTurns.map(({id,speaker,text,timestamp_ms}) => ({id,speaker,text,timestamp_ms}))
             .sort((a,b) => a.timestamp_ms-b.timestamp_ms || Number(a.id.split("-")[1])-Number(b.id.split("-")[1])),
-        metadata: {call_type: callDirection, communication: resolvedVariation.communication,
-            difficulty: resolvedVariation.difficulty, duration_ms: callEndedAt - callStartedAt},
+        metadata: {call_type: callDirection, duration_ms: callEndedAt - callStartedAt},
         transcript_quality: {incomplete: transcriptIncomplete, finalization_confirmed: liveClosed,
             note: "GPT-Live timestamped transcript fragments grouped for evaluation; not independently verified against audio."}
     };
@@ -1029,71 +919,10 @@ async function health() {
 // UI EVENT LISTENERS
 // --------------------------------------------------
 
-$("scenario").onchange =
-    async () => {
-
-        renderAccountDebrief();
-        clearError();
-
-        try {
-
-            await loadScenarioOptions();
-
-        } catch (err) {
-
-            error(
-                err.message
-            );
-        }
-    };
-
-
-$("randomizeBtn").onclick =
-    () => {
-
-        Object
-            .keys(opts)
-            .forEach(
-                (key) => {
-
-                    const element =
-                        $(key);
-
-
-                    // Ignore backend-only options that do
-                    // not have a visible select.
-
-                    if (!element) {
-                        return;
-                    }
-
-
-                    if (
-                        element.dataset
-                            .scenarioLocked !==
-                            "true" &&
-
-                        [
-                            ...element.options
-                        ].some(
-                            (option) =>
-                                option.value ===
-                                "random"
-                        )
-                    ) {
-
-                        element.value =
-                            "random";
-                    }
-                }
-            );
-
-
-        log(
-            "All unlocked controls set to Random."
-        );
-    };
-
+$("scenario").onchange = () => {
+    renderAccountDebrief();
+    clearError();
+};
 
 $("startBtn").onclick = start;
 $("answerBtn").onclick = () => {

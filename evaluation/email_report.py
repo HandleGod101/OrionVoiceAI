@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from email.message import EmailMessage
 from html import escape
 
-RECIPIENT = "oriontest48@gmail.com"
+RECIPIENTS = ("oriontest48@gmail.com", "Edlovallo@gmail.com")
 log = logging.getLogger(__name__)
 
 
@@ -18,7 +18,7 @@ def build_report(collector_name, turns, scenario, result, sender):
     grade = result.get("grading", {})
     message = EmailMessage()
     message["From"] = sender
-    message["To"] = RECIPIENT
+    message["To"] = ", ".join(RECIPIENTS)
     message["Subject"] = f"Orion evaluation — {name} — {grade.get('score', 'Unavailable')}/100"
     def label(value):
         return str(value).replace("_", " ").capitalize()
@@ -141,10 +141,10 @@ def _send(collector_name, turns, scenario, result):
             stage = "authentication"
             smtp.login(username, password)
             stage = "sending"
-            refused = smtp.send_message(message)
+            refused = smtp.send_message(message, to_addrs=list(RECIPIENTS))
             if refused:
                 raise smtplib.SMTPRecipientsRefused(refused)
-        return {"status": "sent", "message": f"Email accepted by the mail server for {RECIPIENT}."}
+        return {"status": "sent", "message": f"Email accepted by the mail server for {', '.join(RECIPIENTS)}."}
     except (OSError, smtplib.SMTPException, ValueError) as exc:
         # Log only structured diagnostics; provider responses may contain user data.
         code = getattr(exc, "smtp_code", None)

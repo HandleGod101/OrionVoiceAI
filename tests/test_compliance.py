@@ -83,6 +83,20 @@ class ComplianceChecks(unittest.TestCase):
         identifier.update(field='address',response_evidence=[ref(turns[2])])
         turns[-1]['timestamp_ms']=0
         self.assertEqual(self.check(raw,turns)['identity_verification']['status'],'pass')
+    def test_nicole_and_misty_full_introductions_with_first_name_prompt(self):
+        for name,phrase in (
+            ('Nicole', 'Hi, this is Nicole Greenberg on a monitored and recorded line.'),
+            ('Nicole', "my name's Nicole Greenberg"),
+            ('Nicole Greenberg', "my name’s Nicole Greenberg"),
+            ('Misty', 'Rachel, my name is Misty Watkins on a recorded and monitored line.'),
+        ):
+            result=self.check({'collector_full_name':{'status':'fail'}},[turn(1,phrase)],{'collector_name':name})['collector_full_name']
+            self.assertEqual(result['status'],'pass',phrase)
+    def test_first_name_prompt_does_not_replace_spoken_surname(self):
+        for phrase,speaker in (("My name's Nicole",'agent'),('This is Rachel Carter','agent'),("My name's Nicole Greenberg",'consumer')):
+            result=self.check({'collector_full_name':{'status':'fail'}},[turn(1,phrase,speaker)],{'collector_name':'Nicole'})['collector_full_name']
+            self.assertEqual(result['status'],'fail',phrase)
+
     def test_expected_collector_name_ignores_consumer_name_and_accepts_transcription(self):
         turns=[turn(1,'Hi, this is Rachel Carter'),turn(2,'Yes, this is Rachel','consumer'),
                turn(3,'Hi, this is Aditya Devedi from Orion Capital Solutions')]

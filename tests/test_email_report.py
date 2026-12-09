@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch, MagicMock
-from evaluation.email_report import _send, build_report, RECIPIENT
+from evaluation.email_report import _send, build_report, RECIPIENTS
 
 
 class EmailReportTests(unittest.TestCase):
@@ -9,7 +9,8 @@ class EmailReportTests(unittest.TestCase):
             {"speaker":"consumer","text":"Hello Adi"}],
             {"consumer":{"name":"Rachel Carter"}},
             {"grading":{"score":85,"grade":"B","result":"pass"}, "overall_summary":"Good call"}, "trainer@example.com")
-        self.assertEqual(message["To"], RECIPIENT)
+        self.assertEqual(message["To"], ", ".join(RECIPIENTS))
+        self.assertEqual(RECIPIENTS, ("oriontest48@gmail.com", "Edlovallo@gmail.com"))
         self.assertIn("Adi Dwibedi", message["Subject"])
         text = message.get_body(preferencelist=("plain",)).get_content()
         for expected in ("Hello Rachel", "Hello Adi", "Rachel Carter", "85 / 100", "Good call"):
@@ -41,6 +42,7 @@ class EmailReportTests(unittest.TestCase):
             smtp = factory.return_value.__enter__.return_value
             smtp.send_message.return_value = {}
             self.assertEqual(_send("Adi", [], {}, {})["status"], "sent")
+            self.assertEqual(smtp.send_message.call_args.kwargs["to_addrs"], list(RECIPIENTS))
             smtp.starttls.assert_called_once()
             smtp.login.assert_called_once_with("trainer", "test-only")
             smtp.send_message.side_effect = OSError("connection lost")

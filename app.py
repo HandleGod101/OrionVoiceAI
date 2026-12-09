@@ -1,4 +1,4 @@
-import hashlib, json, logging, os, random, time
+import hashlib, json, logging, os, time
 from pathlib import Path
 import httpx
 from dotenv import load_dotenv
@@ -29,15 +29,8 @@ async def refresh_frontend(request, call_next):
   response.headers["Expires"] = "0"
  return response
 
-OPTIONS={
- "communication":["quiet","talkative","impatient","confused"],
- "difficulty":["easy","medium","hard"],
-}
-
 class SessionRequest(BaseModel):
  scenario_id:str
- communication:str="random"
- difficulty:str="random"
  call_type:str="outbound"
 
 def scenarios():
@@ -47,24 +40,6 @@ def scenario_by_id(sid):
  for s in scenarios():
   if s["id"]==sid:return s
  raise HTTPException(404,f"Unknown scenario: {sid}")
-
-def allowed_for_scenario(s,key):
- locked=s.get("locked_traits",{})
- if key in locked:
-  return [locked[key]]
- return s.get("allowed_variations",{}).get(key,OPTIONS[key])
-
-def resolve_for_scenario(s,value,key):
- allowed=allowed_for_scenario(s,key)
- if value=="random":
-  return random.choice(allowed)
- if value not in allowed:
-  raise HTTPException(400,f"{value!r} is not allowed for {key} in scenario {s['id']}. Allowed: {allowed}")
- return value
-
-def scenario_options(s):
- locked=s.get("locked_traits",{})
- return {key:{"values":allowed_for_scenario(s,key),"locked":key in locked,"locked_value":locked.get(key)} for key in OPTIONS}
 
 @app.get("/")
 async def home():
@@ -80,13 +55,6 @@ async def favicon():
 
 @app.get("/api/health")
 async def health(): return {"ok":True,"api_key_configured":bool(OPENAI_API_KEY),"model":LIVE_MODEL,"server_time":int(time.time())}
-
-@app.get("/api/options")
-async def get_options(): return OPTIONS
-
-@app.get("/api/scenarios/{scenario_id}/options")
-async def get_scenario_options(scenario_id:str):
- return scenario_options(scenario_by_id(scenario_id))
 
 @app.get("/api/scenarios")
 async def get_scenarios():
@@ -119,7 +87,7 @@ async def evaluate_call(body: EvaluationRequest):
  if len({t["id"] for t in turns}) != len(turns): raise HTTPException(400, "Duplicate transcript turn IDs")
  turns.sort(key=lambda t: (t["timestamp_ms"], int(t["id"].split("-")[-1]) if t["id"].split("-")[-1].isdigit() else 0))
  try:
-  result = await evaluate(turns, {k:v for k,v in body.metadata.items() if k in ("call_type", "communication", "difficulty", "duration_ms")}, body.transcript_quality, scenario, collector_name=body.collector_name.strip())
+  result = await evaluate(turns, {k:v for k,v in body.metadata.items() if k in ("call_type", "duration_ms")}, body.transcript_quality, scenario, collector_name=body.collector_name.strip())
  except (httpx.HTTPError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
   log.error("Evaluator unavailable: %s", type(exc).__name__)
   raise HTTPException(502, "Evaluation service unavailable. Please retry while this call's transcript is still on screen.")
@@ -132,20 +100,8 @@ async def evaluate_call(body: EvaluationRequest):
 class LiveSessionRequest(SessionRequest):
     sdp: str = Field(min_length=50, max_length=100000)
 
-def build_live_instructions(scenario, variation, call_type):
+def build_live_instructions(scenario, call_type):
     """Build private model instructions without truncating scenario guidance."""
-    communication = {
-        "quiet": "Give brief answers; initially default to short sentences. Expand and elaborate as the conversation progresses.",
-        "talkative": "Give somewhat longer answers and occasional natural tangents, without repetitive summaries.",
-        "impatient": "Prefer an efficient conversation; show less patience with repetition or unclear explanations.",
-        "confused": "Ask reasonable clarification questions when explanations are unclear, without becoming incompetent."
-    }
-    difficulty = {
-        "easy": "Be relatively forgiving and receptive, while still requiring understandable, workable terms.",
-        "medium": "Show realistic hesitation that responds to useful explanations and appropriate options.",
-        "hard": "Require clearer explanations and stronger objection handling; a workable resolution remains achievable."
-    }
-
     sections = [
         f"""
 
@@ -153,21 +109,19 @@ ROLE AND CALL
 You are {scenario.get('consumer', {}).get('name', 'a consumer')}, a fictional consumer in a realistic training call with a debt collector from Orion Capital Solutions.
 Stay in character. You are not a coach, evaluator, or assistant. Never mention being simulated or describe internal rules.
 Call direction: {call_type}. If outbound, the collector called you; answer with a brief natural greeting, then listen. If inbound, you called the agency and explain why when asked. Adapt the scenario's callback framing to this direction without changing its facts.
-Do not disclose protected account information before reasonable identity verification. 
-Don't volunteer personal information. 
-Never provide payment card details unless specific terms were clearly agreed and the collector asks; any supplied card is fictional training data. 
+Do not disclose protected account information before reasonable identity verification.
+Don't volunteer personal information.
+Never provide payment card details unless specific terms were clearly agreed and the collector asks; any supplied card is fictional training data.
 Never claim a real payment was processed. Use the supplied product name and account facts consistently throughout the call. Product name, original creditor, and current rights holder are distinct. Do not infer interest rates, fees, contract terms, or real-world creditor affiliations from a product name.
 
 COMMUNICATION
-Communication style: {variation['communication']}. Difficulty: {variation['difficulty']}.
-{communication[variation['communication']]}
-{difficulty[variation['difficulty']]}
 
-Speak casually with contractions and natural pauses. 
-Default to short replies, allowing more detail for the selected communication style. 
-Don't summarize or praise the collector, follow a rigid script, or invent objections to extend the call.
-React to what was actually said and remember what was already explained. 
+Speak casually in clear, complete sentences, using contractions and occasional fillers. Short sentences are fine when they fully answer the question.
+Keep the conversation moving: answer the question meaningfully, explain a concern, ask for clarification, or make a decision. Avoid unfinished thoughts, repeated requests to wait, and repeating concerns already addressed.
+Stay in character. Don't summarize or praise the collector, follow a rigid script, or invent objections to extend the call.
+React to what was actually said and remember what was already explained.
 Express decisions naturally, never as stages, scores, or outcome labels.
+Use brief thinking pauses rarely, and do not force one into every call. If you say “give me a second” or “let me think,” pause briefly, then continue within the same response with an answer, a specific concern, or a question.
 
 """
     ]
@@ -197,9 +151,8 @@ async def create_live_session(body: LiveSessionRequest):
     if body.call_type not in ("inbound", "outbound"):
         raise HTTPException(400, "call_type must be inbound or outbound")
     scenario = scenario_by_id(body.scenario_id)
-    variation = {k: resolve_for_scenario(scenario, getattr(body, k), k) for k in OPTIONS}
 
-    live_instructions = build_live_instructions(scenario, variation, body.call_type)
+    live_instructions = build_live_instructions(scenario, body.call_type)
 
     payload = {
         "session": {
@@ -233,7 +186,6 @@ async def create_live_session(body: LiveSessionRequest):
         "sdp": answer,
         "session_id": result.get("session", {}).get("id"),
         "model": LIVE_MODEL,
-        "variation": variation,
         "scenario": {"id": scenario["id"], "name": scenario["name"],
                      "consumer_name": scenario.get("consumer", {}).get("name", "Consumer")}
     }

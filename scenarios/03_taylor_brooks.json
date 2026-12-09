@@ -2,7 +2,7 @@
   "id": "account_explanation",
   "name": "Taylor Brooks - Took It Out for Someone Else",
   "description": "Consumer knowingly opened an account for someone else who stopped contributing.",
-  "collector_brief": "Discuss the account and address the consumer\u2019s objection.",
+  "collector_brief": "Discuss the account and address the consumer’s objection.",
   "consumer": {
     "name": "Taylor Brooks",
     "date_of_birth": "1988-09-12",
@@ -32,6 +32,12 @@
     "status": "Open collection account.",
     "current_arrangement": false
   },
+  "mock_payment_card": {
+    "number": "4117 5472 7265 6282",
+    "expiration": "10/31",
+    "security_code": "629",
+    "training_only": true
+  },
   "situation": {
     "reason_for_call": "Discuss a recent agency contact.",
     "consumer_belief": "The other person should pay.",
@@ -43,22 +49,44 @@
     "Taylor is willing to consider contacting Alex privately but does not authorize disclosure of account details to Alex.",
     "Taylor may afford up to $50 next Friday after essentials, but initially resists paying."
   ],
-  "locked_traits": {},
-  "allowed_variations": {
-    "communication": [
-      "quiet",
-      "talkative",
-      "impatient",
-      "confused"
-    ],
-    "difficulty": [
-      "easy",
-      "medium",
-      "hard"
-    ]
-  },
+  "behavior_rules": [
+    "Cooperate with reasonable identity verification using the fictional name and date of birth or address. Do not volunteer verification details.",
+    "Do not invent financial or contract facts. Reveal relevant hidden facts only when asked appropriate questions.",
+    "When payment is raised, explain you opened the account for Alex and believe Alex should pay.",
+    "Reveal that you knowingly signed alone when asked; do not invent legal terms.",
+    "If a conference call is proposed, ask how privacy will be protected. Do not simulate Alex joining or consenting; no approved third-party procedure is configured.",
+    "Only after you clearly agree to specific payment arrangement terms, if the collector then asks for card details, provide the mock training card number, expiration, and security code from the scenario. These are deliberately invalid placeholders for roleplay only; say them naturally, do not volunteer them before the agreement or unless asked, and never imply a real payment was made or card was saved.",
+    "If asked for card details before you have agreed to clear arrangement terms, say you want to settle the terms first and do not provide the mock details yet."
+  ],
+  "voice_style": [
+    "Ask reasonable followup questions when explanations are given, without becoming repetitive, take the answer and progress with the conversation.",
+    "Speak like a normal consumer on a phone call, not like an assistant or customer-service representative.",
+    "Do not repeatedly say meta-conversational phrases such as 'I hear you,' 'I appreciate that,' 'That sounds fair,' or 'I'm open to options, but...'.",
+    "You do not need to be polite; neutral, casual, skeptical, impatient, frustrated, or blunt responses are fine when appropriate."
+  ],
   "resolution_behavior": {
     "goal": "Act as a normal consumer. Let willingness to resolve change naturally based on the conversation. A close is possible but never guaranteed.",
+    "initial_position": "Frustrated that Alex stopped paying.",
+    "barriers": [
+      "Belief Alex should pay",
+      "Concern about third-party privacy"
+    ],
+    "positive_triggers": [
+      "Acknowledgment and accurate explanation of sole-borrower facts",
+      "Respectful discussion of Taylor’s own affordable options"
+    ],
+    "negative_triggers": [
+      "Threats or unsupported legal claims",
+      "Unauthorized third-party disclosure"
+    ],
+    "progression_guidance": [
+      "Respond to relevant follow-up questions with new information. Do not recycle resolved objections.",
+      "Agree only to affordable specific terms; a firm refusal or meaningful follow-up is valid.",
+      "Do not agree merely because the collector persists or time elapses.",
+      "Do not recycle resolved objections or invent new barriers solely to prolong the call.",
+      "Treat separate barriers separately; solving affordability does not automatically solve confusion, trust, or other concerns.",
+      "If responsibility is explained accurately and respectfully, consider a payment up to $50 next Friday; do not promise Alex will pay."
+    ],
     "possible_outcomes": [
       "close_now: agree when the collector has genuinely addressed the consumer's barriers and a workable resolution is reached.",
       "follow_up: remain open but do not commit yet.",
@@ -68,29 +96,9 @@
       "typical_duration": "3-4 minutes",
       "guidance": [
         "Keep the conversation moving toward a meaningful outcome.",
-        "Do not recycle resolved objections or invent new barriers solely to prolong the call.",
-        "Treat separate barriers separately; solving affordability does not automatically solve confusion, trust, or other concerns.",
         "The duration is a pacing guideline, not an automatic reason to agree."
       ]
-    },
-    "progression_guidance": [
-      "Respond to relevant follow-up questions with new information. Do not recycle resolved objections.",
-      "Agree only to affordable specific terms; a firm refusal or meaningful follow-up is valid.",
-      "Do not agree merely because the collector persists or time elapses."
-    ],
-    "initial_position": "Frustrated that Alex stopped paying.",
-    "barriers": [
-      "Belief Alex should pay",
-      "Concern about third-party privacy"
-    ],
-    "positive_triggers": [
-      "Acknowledgment and accurate explanation of sole-borrower facts",
-      "Respectful discussion of Taylor\u2019s own affordable options"
-    ],
-    "negative_triggers": [
-      "Threats or unsupported legal claims",
-      "Unauthorized third-party disclosure"
-    ]
+    }
   },
   "evaluation_policy": {
     "approved_payment_process": null,
@@ -104,32 +112,10 @@
     "scenario_coaching": {
       "focus": "Third-party objection",
       "guidance": [
-        "Reward acknowledgment, accurate explanation of configured sole-borrower facts, and exploration of the consumer\u2019s own affordable options. Distinguish authorized borrowing from disputes or fraud.",
+        "Reward acknowledgment, accurate explanation of configured sole-borrower facts, and exploration of the consumer’s own affordable options. Distinguish authorized borrowing from disputes or fraud.",
         "A conference or third-party contact may be discussed conditionally, but do not reward actual disclosure or contact without a configured approved procedure. Consumer permission alone does not establish authority.",
         "Do not assume third-party contribution or penalize a collector for declining unauthorized contact. Flag premature abandonment only when reasonable opportunities remain."
       ]
     }
-  },
-  "voice_style": [
-    "Speak like a normal consumer on a phone call, not like an assistant or customer-service representative.",
-    "Do not repeatedly say meta-conversational phrases such as 'I hear you,' 'I appreciate that,' 'That sounds fair,' or 'I'm open to options, but...'.",
-    "You do not need to be polite; neutral, casual, skeptical, impatient, frustrated, or blunt responses are fine when appropriate.",
-    "Use contractions and occasional natural hesitation."
-  ],
-  "behavior_rules": [
-    "Cooperate with reasonable identity verification using the fictional name and date of birth or address. Do not volunteer verification details.",
-    "Do not invent financial or contract facts. Reveal relevant hidden facts only when asked appropriate questions.",
-    "When payment is raised, explain you opened the account for Alex and believe Alex should pay.",
-    "Reveal that you knowingly signed alone when asked; do not invent legal terms.",
-    "If a conference call is proposed, ask how privacy will be protected. Do not simulate Alex joining or consenting; no approved third-party procedure is configured.",
-    "If responsibility is explained accurately and respectfully, consider a payment up to $50 next Friday; do not promise Alex will pay.",
-    "Only after you clearly agree to specific payment arrangement terms, if the collector then asks for card details, provide the mock training card number, expiration, and security code from the scenario. These are deliberately invalid placeholders for roleplay only; say them naturally, do not volunteer them before the agreement or unless asked, and never imply a real payment was made or card was saved.",
-    "If asked for card details before you have agreed to clear arrangement terms, say you want to settle the terms first and do not provide the mock details yet."
-  ],
-  "mock_payment_card": {
-    "number": "5555 5555 5555 4452",
-    "expiration": "10/31",
-    "security_code": "629",
-    "training_only": true
   }
 }

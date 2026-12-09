@@ -3,11 +3,9 @@
 ## New in V2
 - JSON scenario library (`scenarios/`, one file per character)
 - collector-facing brief separated from hidden AI context
-- communication: quiet / talkative / impatient / confused
-- difficulty: easy / medium / hard
-- every dimension supports Random
-- repeated runs of the same base scenario can therefore behave differently
-- no grading/scoring
+- character behaviour comes from scenario instructions and shared speaking guidance
+- no mood, communication-style, or difficulty selector
+- evaluation scorecards and email reports
 
 ## Run
 
@@ -131,6 +129,6 @@ Compliance contributes 40% and collection performance 60%. Grades: A (90%+, blue
 
 ### Email evaluation reports
 
-Every successful evaluation attempts to email the entered collector name, full transcript, score/grade, and formatted evaluation feedback to **oriontest48@gmail.com**. Emails include an HTML scorecard, readable criteria and coaching sections, and speaker-labelled transcript, with a plain-text alternative. The recipient is fixed on the server. The page shows whether SMTP accepted the message, configuration is missing, or sending failed. SMTP acceptance does not guarantee inbox delivery; check spam as well. Each new evaluation request sends a new report.
+Every successful evaluation attempts to email the entered collector name, full transcript, score/grade, and formatted evaluation feedback to **oriontest48@gmail.com** and **Edlovallo@gmail.com**. Emails include an HTML scorecard, readable criteria and coaching sections, and speaker-labelled transcript, with a plain-text alternative. The recipients are fixed on the server. The page shows whether SMTP accepted the message, configuration is missing, or sending failed. SMTP acceptance does not guarantee inbox delivery; check spam as well. Each new evaluation request sends a new report.
 
 Set SMTP_HOST, SMTP_PORT (587 for STARTTLS or 465 for TLS), SMTP_FROM, SMTP_USERNAME, and SMTP_PASSWORD in your local .env, then restart the server. Use credentials supplied for SMTP by your email provider. Do not commit credentials or enter them in chat. No additional Python dependency is required. Without these settings, evaluations still work but emails are not sent. Email errors do not discard results. Reports include the full training transcript, including spoken fictional payment details.

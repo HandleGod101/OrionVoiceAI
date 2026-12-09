@@ -85,7 +85,11 @@ def similar_name(spoken, expected):
         value = unicodedata.normalize('NFKD', value.casefold())
         return re.findall(r"[^\W\d_]+", ''.join(c for c in value if not unicodedata.combining(c)))
     actual, target = words(spoken), words(expected)
-    if len(actual) < 2 or len(target) < 2: return False
+    if len(actual) < 2 or not target: return False
+    # The prompt identifies the collector; only the spoken introduction must
+    # contain both first and last name.
+    if len(target) == 1:
+        return SequenceMatcher(None, actual[0], target[0]).ratio() >= 0.6
     return all(SequenceMatcher(None, a, b).ratio() >= 0.6
                for a, b in ((actual[0], target[0]), (actual[-1], target[-1])))
 
@@ -94,7 +98,7 @@ def check_collector_full_name(raw, turns, incomplete=False, expected_name=""):
     """Recognize explicit self-introductions without a dictionary of names."""
     word = r"[^\W\d_]+(?:[’'\-][^\W\d_]+)*"
     patterns = (
-        rf"\b(?:my (?:full )?name is|this is|i am|i'm|i’m|you are speaking with|you're speaking with|you’re speaking with)\s+(?P<name>{word}(?:\s+{word}){{0,5}})",
+        rf"\b(?:my (?:full )?name(?: is|[’']s)|this is|i am|i'm|i’m|you are speaking with|you're speaking with|you’re speaking with)\s+(?P<name>{word}(?:\s+{word}){{0,5}})",
         rf"(?:^|[.!?]\s*)(?P<name>{word}(?:\s+{word}){{1,5}})\s+speaking\b",
         rf"(?:^|[.!?]\s*)(?P<name>{word}(?:\s+{word}){{1,5}}),\s*Orion\b",
     )

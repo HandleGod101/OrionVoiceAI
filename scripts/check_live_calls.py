@@ -52,11 +52,10 @@ class Call:
         self.label=label; self.direction=direction; self.events=[]; self.sent=[]; self.session=None
         self.started=threading.Event(); self.closed=threading.Event(); self.stop=threading.Event()
         self.audio=queue.Queue(); self.last_caption=0; self.last_speech=0; self.errors=[]; self.t0=time.monotonic()
-        self.variation={'communication':'quiet','difficulty':'medium'}
-        instructions=NS['build_live_instructions'](SCENARIO,self.variation,direction)
+        instructions=NS['build_live_instructions'](SCENARIO,direction)
         self.config=eval(compile(ast.Expression(SESSION_AST),'app.py','eval'),{'LIVE_MODEL':MODEL,'live_instructions':instructions})
         self.config['audio']['format']={'type':'audio/pcm','rate':24000}
-        self.info={'label':label,'direction':direction,'requested_model':MODEL,'variation':self.variation,
+        self.info={'label':label,'direction':direction,'requested_model':MODEL,
           'method':'Continuous Live WebSocket audio; collector lines synthesized with macOS Samantha. Actual provider captions. No browser/ringing test.',
           'source_sha256':{p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in ('app.py','scenario_loader.py','static/app.js', *(str(path.relative_to(ROOT)) for path in sorted((ROOT/'scenarios').glob('*.json'))))},
           'instructions_sha256':hashlib.sha256(instructions.encode()).hexdigest(),'created_local':datetime.now(ZoneInfo('America/New_York')).isoformat()}
@@ -129,7 +128,7 @@ class Call:
             if turns and turns[-1]['speaker']==who and start-turns[-1]['end']<1800:
                 turns[-1]['text']+=event['delta'];turns[-1]['end']=end
             else: turns.append({'speaker':who,'text':event['delta'],'start':start,'end':end})
-        lines=[f'# {self.label.replace("_"," ").title()}', '',self.info['method'],'',f'Model: {MODEL}; direction: {self.direction}; communication: quiet; difficulty: medium.','',
+        lines=[f'# {self.label.replace("_"," ").title()}', '',self.info['method'],'',f'Model: {MODEL}; direction: {self.direction}.','',
           'AI replies below are actual Live captions, not scripted answers. Collector text is the provider transcription of synthesized speech. Only fictional card data is used.','']
         for turn in turns: lines += [f'**{turn["speaker"]} ({turn["start"]/1000:.1f}s):** {turn["text"].strip()}','']
         (DEST/f'{self.label}.md').write_text('\n'.join(lines))
