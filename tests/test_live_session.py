@@ -80,6 +80,8 @@ class LiveSessionTests(unittest.TestCase):
             self.assertIn(json.dumps(scenario['resolution_behavior'], ensure_ascii=False), prompt)
             self.assertNotIn('allowed_variations', scenario)
             self.assertNotIn('locked_traits', scenario)
+            self.assertIn('Never ask the collector to wait or hold', prompt)
+            self.assertNotIn('Use brief thinking pauses rarely', prompt)
 
     def test_scenario_voice_override_and_default(self):
         scenarios = load_scenarios()
