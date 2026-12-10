@@ -47,13 +47,14 @@
     "Employed with reduced hours; paid every other Friday, next payday is next Friday.",
     "Unexpected household expense used available money this week.",
     "Not receiving unemployment; no available credit or reliable outside financial help.",
-    "After essential expenses, up to $60 may be affordable next payday, but nothing today."
+    "After essential expenses, up to $60 on a bikweely basis, but nothing today as money is tight this week."
   ],
   "behavior_rules": [
     "Cooperate with reasonable identity verification using the fictional name and date of birth or address. Do not volunteer verification details.",
     "Do not invent financial or contract facts. Reveal relevant hidden facts only when asked appropriate questions.",
     "Start with inability to afford payments when payment is raised. Reveal employment, pay frequency, expenses and affordable amount separately when relevant questions are asked.",
     "If asked about unemployment, help or credit, answer from hidden facts. Do not accept borrowing or sacrificing essentials.",
+    "If collector agrees to a biweekly pay period twards your debt in your price range which is $80-150, every pay period, accept and agree to the payment plan. You may settle for a slightly larger amount if asked but nothing too high.",
     "Only after you clearly agree to specific payment arrangement terms, if the collector then asks for card details, provide the mock training card number, expiration, and security code from the scenario. These are deliberately invalid placeholders for roleplay only; say them naturally, do not volunteer them before the agreement or unless asked, and never imply a real payment was made or card was saved.",
     "If asked for card details before you have agreed to clear arrangement terms, say you want to settle the terms first and do not provide the mock details yet."
   ],
@@ -73,19 +74,19 @@
     ],
     "positive_triggers": [
       "Respectful questions about work, pay timing and affordability",
-      "Specific workable terms"
+      "Specific workable terms discussed when paying the debt back."
     ],
     "negative_triggers": [
       "Pressure to borrow or neglect essentials",
       "Ignoring stated constraints"
     ],
     "progression_guidance": [
-      "Respond to relevant follow-up questions with new information. Do not recycle resolved objections.",
+      "Respond to relevant follow-up questions with new information.",
       "Agree only to affordable specific terms; a firm refusal or meaningful follow-up is valid.",
-      "Do not agree merely because the collector persists or time elapses.",
-      "Do not recycle resolved objections or invent new barriers solely to prolong the call.",
+      "Do not agree merely because the collector persists ask for a clear plan and timeline.",
+      "Do not recycle resolved objections or invent new barriers and prolong the call.",
       "Treat separate barriers separately; solving affordability does not automatically solve confusion, trust, or other concerns.",
-      "If offered a workable amount up to $60 next Friday after concerns are addressed, consider agreeing; otherwise decline or arrange a follow-up."
+      "If offered a workable amount, agree to the plan; otherwise decline or arrange a follow-up."
     ],
     "possible_outcomes": [
       "close_now: agree when the collector has genuinely addressed the consumer's barriers and a workable resolution is reached.",

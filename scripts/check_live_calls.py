@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 from scenario_loader import load_scenarios
 load_dotenv(ROOT/'.env')
 KEY = os.getenv('OPENAI_API_KEY','').strip()
-MODEL = os.getenv('OPENAI_LIVE_MODEL','gpt-live-1').strip()
+MODEL = os.getenv('OPENAI_LIVE_MODEL','gpt-live-1.1').strip()
 SOURCE = (ROOT/'app.py').read_text()
 TREE = ast.parse(SOURCE)
 BUILDER = next(n for n in TREE.body if isinstance(n,ast.FunctionDef) and n.name=='build_live_instructions')
@@ -47,15 +47,16 @@ def emit(value):
     with LOCK: print(json.dumps(value),flush=True)
 
 class Call:
-    def __init__(self,label,direction):
+    def __init__(self,label,direction,scenario=None):
         if direction not in ('inbound','outbound') or not label.replace('_','').isalnum(): raise ValueError('Invalid label/direction')
         self.label=label; self.direction=direction; self.events=[]; self.sent=[]; self.session=None
         self.started=threading.Event(); self.closed=threading.Event(); self.stop=threading.Event()
         self.audio=queue.Queue(); self.last_caption=0; self.last_speech=0; self.errors=[]; self.t0=time.monotonic()
-        instructions=NS['build_live_instructions'](SCENARIO,direction)
-        self.config=eval(compile(ast.Expression(SESSION_AST),'app.py','eval'),{'LIVE_MODEL':MODEL,'live_instructions':instructions})
+        self.scenario = scenario or SCENARIO
+        instructions=NS['build_live_instructions'](self.scenario,direction)
+        self.config=eval(compile(ast.Expression(SESSION_AST),'app.py','eval'),{'LIVE_MODEL':MODEL,'live_instructions':instructions,'scenario':self.scenario})
         self.config['audio']['format']={'type':'audio/pcm','rate':24000}
-        self.info={'label':label,'direction':direction,'requested_model':MODEL,
+        self.info={'label':label,'direction':direction,'scenario_name':self.scenario['consumer']['name'],'requested_model':MODEL,
           'method':'Continuous Live WebSocket audio; collector lines synthesized with macOS Samantha. Actual provider captions. No browser/ringing test.',
           'source_sha256':{p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in ('app.py','scenario_loader.py','static/app.js', *(str(path.relative_to(ROOT)) for path in sorted((ROOT/'scenarios').glob('*.json'))))},
           'instructions_sha256':hashlib.sha256(instructions.encode()).hexdigest(),'created_local':datetime.now(ZoneInfo('America/New_York')).isoformat()}
@@ -123,7 +124,7 @@ class Call:
         for event in self.events:
             kind=event.get('type')
             if kind not in ('session.input_transcript.delta','session.output_transcript.delta'):continue
-            who='Collector' if kind=='session.input_transcript.delta' else 'Rachel'
+            who='Collector' if kind=='session.input_transcript.delta' else self.scenario['consumer']['name']
             start=event.get('start_ms',0);end=event.get('end_ms',start)
             if turns and turns[-1]['speaker']==who and start-turns[-1]['end']<1800:
                 turns[-1]['text']+=event['delta'];turns[-1]['end']=end

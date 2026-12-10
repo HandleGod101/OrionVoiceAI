@@ -4,7 +4,8 @@ import logging
 import os
 import smtplib
 import ssl
-from datetime import datetime, timezone
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from email.message import EmailMessage
 from html import escape
 
@@ -34,7 +35,7 @@ def build_report(collector_name, turns, scenario, result, sender):
 
     def heading(value):
         text.extend(["", value.upper(), ""])
-        html.append(f'<h2 style="font-size:19px;margin:28px 0 12px;color:#172033">{safe(value)}</h2>')
+        html.append(f'<h2 style="font-size:20px;margin:24px 0 10px;color:#c00000">{safe(value)}</h2>')
 
     def paragraph(value):
         if not value: return
@@ -47,28 +48,67 @@ def build_report(collector_name, turns, scenario, result, sender):
             text.extend([quote, ""])
             html.append(f'<blockquote style="margin:8px 0 16px;padding:8px 12px;border-left:3px solid #cbd5e1;color:#475569">{safe(quote)}</blockquote>')
 
-    colour = {"A":"#1d4ed8","B":"#15803d","C":"#854d0e","D":"#c2410c","F":"#b91c1c"}.get(grade.get("grade"), "#475569")
+    colour = {"A":"#93c5fd","B":"#86efac","C":"#fde047","D":"#fdba74","F":"#fca5a5"}.get(grade.get("grade"), "#cbd5e1")
     score = f'{number(grade.get("score"))} / 100'
-    verdict = f'{grade.get("grade", "—")} · {label(grade.get("result", "Unavailable"))}'
-    paragraph(f"Collector: {name}")
-    paragraph(f"Consumer: {consumer}")
-    paragraph(f'Completed: {datetime.now(timezone.utc).strftime("%B %d, %Y at %H:%M UTC")}')
-    text.extend([f"Score: {score}", f"Grade: {verdict}", ""])
-    html.append(f'<div style="padding:22px;background:#f1f5f9;border-left:6px solid {colour};border-radius:8px"><div style="font-size:36px;font-weight:bold;color:{colour}">{safe(score)}</div><div style="font-size:20px;margin-top:6px;color:{colour}">{safe(verdict)}</div></div>')
+    verdict = f'Grade {grade.get("grade", "—")} · {label(grade.get("result", "Unavailable"))}'
+    completed = datetime.now(ZoneInfo("America/New_York")).strftime("%B %d, %Y, %I:%M %p %Z")
+    outcome = result.get("outcome", {})
+    metadata = f'Collector: {name} | Training consumer: {consumer} | Completed: {completed} | Outcome: {label(outcome.get("status", "Unavailable"))}'
+    paragraph(metadata)
+    html.append('<div style="border-top:3px solid #c00000;margin:16px 0"></div>')
+    text.extend([f"Score: {score}", verdict, ""])
+    totals_html=[]
+    for key, title in (("compliance","Compliance"),("performance","Collection performance")):
+        section=grade.get("sections", {}).get(key,{})
+        value=f'{title}: {number(section.get("earned"))} / {number(section.get("available"))}'
+        text.append(value)
+        totals_html.append(safe(value))
+    html.append(f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#111111;color:#ffffff;border-radius:8px"><tr><td style="padding:20px"><div style="font-size:40px;font-weight:700;white-space:nowrap">{safe(score)}</div><div style="font-size:22px;color:{colour};margin-top:4px">{safe(verdict)}</div></td><td align="right" style="padding:20px 16px 20px 0;font-size:14px">{"<br>".join(totals_html)}</td></tr></table>')
     for reason in grade.get("auto_fail_reasons", []):
         paragraph(f"Automatic fail: {reason}")
+
+    for section,title in (("compliance","Compliance"),("performance","Collection performance")):
+        totals=grade.get("sections",{}).get(section,{})
+        heading(f'{title}: {number(totals.get("earned"))} / {number(totals.get("available"))}')
+        html.append('<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:14px"><thead><tr>')
+        columns=["Component","Result","Points"] if section=="compliance" else ["Component","Points"]
+        for column in columns:
+            align="right" if column=="Points" else "left"
+            html.append(f'<th scope="col" align="{align}" style="padding:8px;background:#c00000;color:white">{column}</th>')
+        html.append('</tr></thead><tbody>')
+        for key,item in result.get(section,{}).items():
+            status=label(item.get("status","Unavailable"))
+            points=f'{number(item.get("points"))} / {number(item.get("max_points"))}'
+            text.append(f'{label(key)}: {status} · {points}')
+            html.append(f'<tr><td style="padding:8px;border-bottom:1px solid #dddddd">{safe(label(key))}</td>')
+            if section=="compliance":
+                tone={"pass":"#15803d","fail":"#c00000","needs_review":"#a16207"}.get(item.get("status"),"#64748b")
+                html.append(f'<td style="padding:8px;border-bottom:1px solid #dddddd;color:{tone};font-weight:bold">{safe(status)}</td>')
+            html.append(f'<td align="right" style="padding:8px;border-bottom:1px solid #dddddd;font-weight:bold;white-space:nowrap">{safe(points)}</td></tr>')
+        html.append('</tbody></table>')
+
+    heading("Highlights")
+    for item in result.get("strengths",[]): paragraph("• " + str(item))
+    if not result.get("strengths"): paragraph("No specific highlights were recorded.")
+    heading("Where the points were lost")
+    losses=[]
+    for section in ("compliance","performance"):
+        for key,item in result.get(section,{}).items():
+            earned,maximum=item.get("points"),item.get("max_points")
+            if isinstance(earned,(int,float)) and isinstance(maximum,(int,float)) and earned<maximum:
+                losses.append(f'{label(key)} — {number(maximum-earned)} points not earned ({label(item.get("status",""))}): {item.get("reason", "")}')
+    for item in losses: paragraph("• " + item)
+    if not losses: paragraph("No point deductions recorded.")
+    for item in result.get("improvements",[]): paragraph("• " + str(item))
     heading("Call summary")
     paragraph(result.get("overall_summary"))
-    outcome = result.get("outcome", {})
-    if outcome:
-        paragraph(f'Outcome: {label(outcome.get("status", ""))}')
-        paragraph(outcome.get("reason"))
-        evidence(outcome.get("evidence"))
+    paragraph(outcome.get("reason"))
+    evidence(outcome.get("evidence"))
 
     for section, title in (("compliance", "Compliance"), ("performance", "Collection performance")):
         totals = grade.get("sections", {}).get(section, {})
         suffix = f' — {number(totals["earned"])}/{number(totals["available"])} points' if "earned" in totals else ""
-        heading(title + suffix)
+        heading(title + " — detailed feedback" + suffix)
         html.append('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">')
         for key, item in result.get(section, {}).items():
             status = label(item.get("status", ""))
@@ -83,10 +123,6 @@ def build_report(collector_name, turns, scenario, result, sender):
             html.append('</td></tr>')
         html.append('</table>')
 
-    for key, title in (("strengths","Strengths"), ("improvements","Areas to improve")):
-        if result.get(key):
-            heading(title)
-            for item in result[key]: paragraph("• " + str(item))
     for key, title in (("mistakes","Mistakes and better wording"), ("missed_opportunities","Missed opportunities"), ("training_recommendations","Recommended practice")):
         if result.get(key):
             heading(title)
@@ -108,8 +144,8 @@ def build_report(collector_name, turns, scenario, result, sender):
         '<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#172033">'
         '<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">'
         '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:720px;background:white;border:1px solid #e2e8f0"><tr><td style="padding:28px">'
-        '<p style="font-size:12px;letter-spacing:2px;color:#64748b">ORION VOICE TRAINING</p>'
-        '<h1 style="font-size:26px;margin:8px 0 20px">Call evaluation</h1>'
+        ''
+        '<h1 style="font-size:28px;line-height:1.2;margin:0 0 12px;color:#111111">Orion Voice Training: Call Evaluation Summary</h1>'
         + "".join(html) + '</td></tr></table></td></tr></table></body></html>',
         subtype="html")
     return message
