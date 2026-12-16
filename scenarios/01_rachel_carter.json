@@ -5,7 +5,7 @@
   "collector_brief": "The consumer is returning a recent contact from Orion. Determine why they are calling and handle the conversation naturally.",
   "consumer": {
     "name": "Rachel Carter",
-    "date_of_birth": "1995-03-04",
+    "date_of_birth": "03-04-1995",
     "email": "rachel.carter@gmail.com",
     "address": "132 Market Street, Twin City, Minnesota",
     "phone": "612-458-2922"
@@ -15,15 +15,15 @@
     "product_name": "Xact",
     "original_creditor": "WebBank",
     "rights_holder": "Huntington Debt Holdings",
-    "account_open_date": "2024-06-12",
-    "charge_off_date": "2025-12-15",
+    "account_open_date": "06-12-2024",
+    "charge_off_date": "12-15-2025",
     "charge_off_amount": 2034.62,
     "balance": 1808.56,
     "previous_payment": 226.06,
-    "previous_payment_date": "February 21st, 2026",
+    "previous_payment_date": "02-21-2026",
     "payment_history": [
       {
-        "date": "2026-02-21",
+        "date": "02-21-2026",
         "amount": 226.06,
         "status": "Completed"
       }

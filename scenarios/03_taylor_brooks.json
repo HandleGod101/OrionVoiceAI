@@ -5,7 +5,7 @@
   "collector_brief": "Discuss the account and address the consumer’s objection.",
   "consumer": {
     "name": "Taylor Brooks",
-    "date_of_birth": "1988-09-12",
+    "date_of_birth": "09-12-1988",
     "email": "taylor.brooks@gmail.com",
     "address": "210 Parkway Avenue, Rochester, NY",
     "phone": "212-555-0168"
@@ -15,15 +15,15 @@
     "product_name": "Snap",
     "original_creditor": "Capital One, N.A.",
     "rights_holder": "Huntington Debt Holdings",
-    "account_open_date": "2024-08-07",
-    "charge_off_date": "2026-01-20",
+    "account_open_date": "08-07-2024",
+    "charge_off_date": "01-20-2026",
     "charge_off_amount": 1025.4,
     "balance": 975.4,
     "previous_payment": 50.0,
-    "previous_payment_date": "March 1st 2026",
+    "previous_payment_date": "03-01-2026",
     "payment_history": [
       {
-        "date": "2026-03-01",
+        "date": "03-01-2026",
         "amount": 50.0,
         "status": "Completed"
       }

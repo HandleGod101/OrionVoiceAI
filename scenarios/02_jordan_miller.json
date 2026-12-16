@@ -5,7 +5,7 @@
   "collector_brief": "Discuss the account and explore a realistic resolution.",
   "consumer": {
     "name": "Jordan Miller",
-    "date_of_birth": "1990-06-15",
+    "date_of_birth": "06-15-1990",
     "email": "jordan.miller@gmail.com",
     "address": "100 Poarch Lane, Binghamton, NY",
     "phone": "212-555-0142"
@@ -15,15 +15,15 @@
     "product_name": "TD",
     "original_creditor": "TD Bank, N.A.",
     "rights_holder": "Huntington Debt Holdings",
-    "account_open_date": "2024-09-18",
-    "charge_off_date": "2026-01-15",
+    "account_open_date": "09-18-2024",
+    "charge_off_date": "01-15-2026",
     "charge_off_amount": 2495.2,
     "balance": 2435.2,
     "previous_payment": 60.0,
-    "previous_payment_date": "February 20th, 2026",
+    "previous_payment_date": "02-20-2026",
     "payment_history": [
       {
-        "date": "2026-02-20",
+        "date": "02-20-2026",
         "amount": 60.0,
         "status": "Completed"
       }

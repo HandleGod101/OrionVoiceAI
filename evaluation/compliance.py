@@ -69,7 +69,12 @@ def _matches_reference(field, refs, reference):
         for month, number in (('january',1),('february',2),('march',3),('april',4),('may',5),('june',6),('july',7),('august',8),('september',9),('october',10),('november',11),('december',12)):
             spoken = re.sub(r'\b'+month+r'\b',str(number),spoken)
         values = [int(n) for n in re.findall(r'\d+',spoken)]
-        try: year,month,day = map(int,expected.split('-'))
+        try:
+            parts = expected.split('-')
+            if len(parts[0]) == 4:
+                year,month,day = map(int,parts)
+            else:
+                month,day,year = map(int,parts)
         except ValueError: return False
         return values in ([month,day,year],[year,month,day])
     if field == 'phone':
